@@ -1,8 +1,8 @@
 # Rate limiting
 
-> **Status: Live, on three writes.** The API rate-limits
-> `checkoutSessions.create()`, `byop.replaceCredentials()` and
-> `byop.updateProcessingFee()`. Every other call is unlimited. See
+> **Status: Live, on a few writes.** The API rate-limits
+> `checkoutSessions.create()`, the BYOP writes, `webhooks.testDelivery()` and
+> the sub-seller writes. Every other call is unlimited. See
 > [`SDK-SPEC.md` §10](../../specs/SDK-SPEC.md).
 
 ## What's limited
@@ -11,6 +11,9 @@
 |---|---|---|
 | `checkoutSessions.create()` | 20 sessions a minute, per account | `429` → `RateLimitError` |
 | `byop.replaceCredentials()`, `byop.updateProcessingFee()` | Not published | `429` → `RateLimitError` |
+| `webhooks.testDelivery()` | 10 a minute, per account (default) | `429` → `RateLimitError` |
+| `subSellers.register()`, `subSellers.requestConsent()`, `subSellers.resubmitKyc()` | 10 an hour combined, per account (default) | `429` → `RateLimitError` |
+| `subSellers.verifyConsent()` | 20 an hour, per account (default) | `429` → `RateLimitError` |
 
 Every other endpoint is unlimited today.
 

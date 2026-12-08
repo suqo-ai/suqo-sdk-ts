@@ -36,3 +36,14 @@ export type PaymentType =
   | "connectips"
   | "fonepay-checkout"
   | Loose;
+
+/** A sub-seller's KYC state. Upper-case on the wire, like {@link PayoutStatus}. */
+export type KycStatus =
+  | "KYC_INCOMPLETE"
+  | "KYC_VERIFICATION_PENDING"
+  | "KYC_VERIFIED"
+  | "KYC_RE_VERIFICATION"
+  | Loose;
+
+/** The tax document a business registers with. */
+export type TaxDocumentType = "pan" | "vat" | Loose;

@@ -1,3 +1,4 @@
+import { SuqoConfigError } from "../errors/SuqoError.js";
 import { resolveEnvironment, type SuqoEnvironment } from "./environments.js";
 
 /** Input accepted by {@link SdkConfig} — the same shape `SuqoClient`'s constructor takes (addendum §5). */
@@ -19,6 +20,11 @@ export interface SdkConfigInput {
   maxRetries?: number;
   /** Advanced: custom undici dispatcher for pool tuning, passed through opaquely to `fetch` (Ticket 2). */
   dispatcher?: unknown;
+  /**
+   * A sub-seller's id (`usr_…`) to act as, sent as the `Suqo-Account` header on every request.
+   * Omit to act as the key's own account.
+   */
+  account?: string;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -55,6 +61,8 @@ export class SdkConfig {
   readonly maxRetries: number;
   /** Opaque custom dispatcher for pool tuning, if supplied. Passed through to `fetch` unexamined. */
   readonly dispatcher: unknown;
+  /** The sub-seller id sent as `Suqo-Account`, or `null` when acting as the key's own account. */
+  readonly account: string | null;
 
   readonly #apiKey: string;
 
@@ -65,6 +73,7 @@ export class SdkConfig {
     this.timeout = input.timeout ?? DEFAULT_TIMEOUT_MS;
     this.maxRetries = input.maxRetries ?? DEFAULT_MAX_RETRIES;
     this.dispatcher = input.dispatcher;
+    this.account = resolveAccount(input.account);
     this.#apiKey = input.apiKey;
   }
 
@@ -80,6 +89,7 @@ export class SdkConfig {
       baseUrl: this.baseUrl,
       timeout: this.timeout,
       maxRetries: this.maxRetries,
+      account: this.account,
       apiKey: "[redacted]",
     };
   }
@@ -88,4 +98,20 @@ export class SdkConfig {
   [NODE_INSPECT_CUSTOM](): Record<string, unknown> {
     return this.toJSON();
   }
+}
+
+/**
+ * `undefined` → `null` (act as the key's own account). Anything else must be a non-empty id with no
+ * whitespace or control characters: it becomes a header value, and a blank one would silently act
+ * as the key's own account (the API ignores a blank `Suqo-Account`).
+ */
+function resolveAccount(account: string | undefined): string | null {
+  if (account === undefined) return null;
+  // eslint-disable-next-line no-control-regex -- control characters are exactly what's refused
+  if (typeof account !== "string" || account.length === 0 || /[\s\x00-\x1f\x7f]/.test(account)) {
+    throw new SuqoConfigError(
+      "account must be a sub-seller id (usr_…) with no spaces; omit it to act as your own account.",
+    );
+  }
+  return account;
 }

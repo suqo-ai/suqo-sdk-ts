@@ -24,6 +24,31 @@ console.log(page.results);
 
 See [`authentication.md`](docs/user/authentication.md) for how the API key determines sandbox vs. live, and every topic below for the rest of the surface.
 
+### Sub-sellers
+
+Register a business you act for, then run any call as it with `withAccount()`. That sends its id as the `Suqo-Account` header:
+
+```ts
+import { readFile } from "node:fs/promises";
+
+const res = await suqo.subSellers.register({
+  email: "shop@example.com",
+  legalBusinessName: "Example Traders Pvt. Ltd.",
+  contactPersonName: "Sita Sharma",
+  businessAddress: "Kathmandu",
+  taxDocumentType: "pan",
+  number: "123456789",
+  registrationDocument: { filename: "pan.pdf", content: await readFile("pan.pdf") },
+});
+
+if (res.result === "created") {
+  const shop = suqo.withAccount(res.subSeller.id);
+  await shop.products.list(); // that business's catalog, once its KYC is approved
+}
+```
+
+If the email is already on SUQO, `register()` asks the business for consent instead: finish with `subSellers.verifyConsent()`. See [`sub-sellers.md`](docs/user/sub-sellers.md).
+
 ## Docs
 
 | Topic                     | Doc                                                                   |
@@ -37,6 +62,7 @@ See [`authentication.md`](docs/user/authentication.md) for how the API key deter
 | Payouts and bank accounts | [`payouts.md`](docs/user/payouts.md)                                 |
 | Webhooks                  | [`webhooks.md`](docs/user/webhooks.md)                               |
 | BYOP (own payment gateway) | [`byop.md`](docs/user/byop.md)                                      |
+| Sub-sellers               | [`sub-sellers.md`](docs/user/sub-sellers.md)                         |
 | Pagination                | [`pagination.md`](docs/user/pagination.md)                           |
 | Errors                    | [`errors.md`](docs/user/errors.md)                                   |
 | Rate limiting             | [`rate-limiting.md`](docs/user/rate-limiting.md)                     |

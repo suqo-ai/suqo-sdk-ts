@@ -17,3 +17,5 @@ export { WebhooksResource } from "./webhooks.js";
 export { PayoutsResource } from "./payouts.js";
 export { BankAccountsResource } from "./bankAccounts.js";
 export { ByopResource } from "./byop.js";
+export { SubSellersResource } from "./subSellers.js";
+export { NotificationSettingsResource } from "./notificationSettings.js";

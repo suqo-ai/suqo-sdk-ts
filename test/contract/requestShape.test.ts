@@ -186,10 +186,33 @@ describe("contract: outgoing request shape", () => {
       ["byop.listPaymentMethods()", (c: SuqoClient) => c.byop.listPaymentMethods(), "GET", "/api/v1/byop/payment-methods/"],
       ["byop.replaceCredentials(id)", (c: SuqoClient) => c.byop.replaceCredentials("pm_contract01", { paymentType: "khalti", merchantSecret: "s" }), "PATCH", "/api/v1/byop/credentials/pm_contract01/"],
       ["byop.updateProcessingFee(id)", (c: SuqoClient) => c.byop.updateProcessingFee("pm_contract01", { processingFee: "1.75" }), "PATCH", "/api/v1/byop/fees/pm_contract01/"],
+      ["subSellers.list()", (c: SuqoClient) => c.subSellers.list(), "GET", "/api/v1/sub-sellers/"],
+      ["subSellers.requestConsent(email)", (c: SuqoClient) => c.subSellers.requestConsent("shop@example.com"), "POST", "/api/v1/sub-sellers/registration/"],
+      ["subSellers.verifyConsent(id, code)", (c: SuqoClient) => c.subSellers.verifyConsent("con_Contract01AbCdEf", "123456"), "POST", "/api/v1/sub-sellers/consent/con_Contract01AbCdEf/verify/"],
+      ["subSellers.resubmitKyc(id, params)", (c: SuqoClient) => c.subSellers.resubmitKyc("usr_Contract01AbCdEf", { businessAddress: "Lalitpur" }), "PATCH", "/api/v1/sub-sellers/usr_Contract01AbCdEf/kyc/"],
+      ["withAccount().notificationSettings.retrieve()", (c: SuqoClient) => c.withAccount("usr_Contract01AbCdEf").notificationSettings.retrieve(), "GET", "/api/v1/configurations/notifications/"],
+      ["withAccount().notificationSettings.update()", (c: SuqoClient) => c.withAccount("usr_Contract01AbCdEf").notificationSettings.update({ buyerSmsNotificationsEnabled: false }), "PATCH", "/api/v1/configurations/notifications/"],
     ] as const)("%s", async (_name, call, method, path) => {
       await call(client());
       expect(getLastRequest()?.method).toBe(method);
       expect(getLastRequest()?.url).toBe(`https://test-be.suqo.ai${path}`);
+    });
+  });
+
+  describe("Suqo-Account header", () => {
+    it("is sent on every request from a withAccount() client", async () => {
+      await client().withAccount("usr_Contract01AbCdEf").products.list();
+      expect(getLastRequest()?.headers["suqo-account"]).toBe("usr_Contract01AbCdEf");
+    });
+
+    it("is not sent from a plain client", async () => {
+      await client().products.list();
+      expect(getLastRequest()?.headers).not.toHaveProperty("suqo-account");
+    });
+
+    it("a multipart write goes up as multipart/form-data with its boundary", async () => {
+      await client().subSellers.requestConsent("shop@example.com");
+      expect(getLastRequest()?.headers["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
     });
   });
 

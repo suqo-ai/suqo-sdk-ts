@@ -242,6 +242,15 @@ export const mockPaymentMethod = {
 };
 
 /** One `msw` handler per documented operation in `specs/openapi.yaml`. */
+// Shape from be-suqo's ExternalSubSellerSerializer (API v1.6.3); values invented.
+export const mockSubSeller = {
+  id: "usr_Contract01AbCdEf",
+  email: "shop@example.com",
+  legal_business_name: "Example Traders Pvt. Ltd.",
+  kyc: { status: "KYC_VERIFICATION_PENDING", rejection_reason: null, resubmitted_at: null, verified_at: null },
+  created_at: "2026-12-07T10:15:00+05:45",
+};
+
 export const handlers: HttpHandler[] = [
   http.get(`${SANDBOX_BASE_URL}/api/v1/products/`, async ({ request }) => {
     await capture(request);
@@ -468,6 +477,43 @@ export const handlers: HttpHandler[] = [
     await capture(request);
     const body = (await request.clone().json()) as Record<string, unknown>;
     return HttpResponse.json({ processing_fee: body.processing_fee });
+  }),
+
+  http.get(`${SANDBOX_BASE_URL}/api/v1/sub-sellers/`, async ({ request }) => {
+    await capture(request);
+    return HttpResponse.json({ count: 1, next: null, previous: null, results: [mockSubSeller] });
+  }),
+
+  // 201 with the sub-seller for a full registration; 202 with a consent request when only the
+  // email is sent (standing in for "the email is already on SUQO").
+  http.post(`${SANDBOX_BASE_URL}/api/v1/sub-sellers/registration/`, async ({ request }) => {
+    const form = await request.clone().formData();
+    await capture(request);
+    if (form.has("legal_business_name")) return HttpResponse.json(mockSubSeller, { status: 201 });
+    return HttpResponse.json(
+      { consent_id: "con_Contract01AbCdEf", detail: "If this email belongs to a SUQO business, a verification code was sent to its registered email." },
+      { status: 202 },
+    );
+  }),
+
+  http.post(`${SANDBOX_BASE_URL}/api/v1/sub-sellers/consent/:id/verify/`, async ({ request }) => {
+    await capture(request);
+    return HttpResponse.json(mockSubSeller);
+  }),
+
+  http.patch(`${SANDBOX_BASE_URL}/api/v1/sub-sellers/:id/kyc/`, async ({ request }) => {
+    await capture(request);
+    return HttpResponse.json(mockSubSeller);
+  }),
+
+  http.get(`${SANDBOX_BASE_URL}/api/v1/configurations/notifications/`, async ({ request }) => {
+    await capture(request);
+    return HttpResponse.json({ buyer_email_notifications_enabled: true, buyer_sms_notifications_enabled: true });
+  }),
+
+  http.patch(`${SANDBOX_BASE_URL}/api/v1/configurations/notifications/`, async ({ request }) => {
+    await capture(request);
+    return HttpResponse.json({ buyer_email_notifications_enabled: true, buyer_sms_notifications_enabled: false });
   }),
 ];
 

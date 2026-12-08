@@ -8,10 +8,30 @@ adheres to [Semantic Versioning](https://semver.org/) per [`specs/versioning.md`
 ## [Unreleased]
 
 Additive only, so a minor: no type was removed or narrowed. Syncs the `/api/v1` changes since
-2026-11-25 (API v1.6.3).
+2026-11-25 (API v1.6.3), sub-sellers included.
 
 ### Added
 
+- Sub-sellers — act for other businesses. See [`docs/user/sub-sellers.md`](docs/user/sub-sellers.md).
+  - `suqo.withAccount(subSellerId)` returns a new client that sends the `Suqo-Account` header on
+    every call, so every resource runs as that business; `suqo.account` reads it back. Also a
+    constructor option, `account`. An empty id or one with whitespace throws `SuqoConfigError`.
+  - `suqo.subSellers`: `list()`/`autoPaging()`; `register(params)` creates the account and submits
+    its KYC as `multipart/form-data`, resolving `{ result: "created", subSeller }`, or
+    `{ result: "consent_requested", consentId }` when the email is already on SUQO;
+    `requestConsent(email)` and `verifyConsent(consentId, code)` add a business already on SUQO;
+    `resubmitKyc(subSellerId, params)` resends KYC after a rejection. These manage your own
+    sub-sellers, so on a `withAccount()` client they throw `SuqoConfigError` before any request.
+    The writes are rate-limited and never retried.
+  - New types: `SubSeller`, `SubSellerKyc`, `SubSellerKycFields`, `RegisterSubSellerParams`,
+    `ResubmitSubSellerKycParams`, `SubSellerConsentRequest`, `SubSellerRegistration`,
+    `UploadFile` (a `File`, or `{ filename, content }`).
+  - `notificationSettings.retrieve()`/`.update(params)` on a `withAccount()` client — your buyer
+    email/SMS override for that sub-seller (`GET`/`PATCH /configurations/notifications/`). New
+    `NotificationSettings` and `UpdateNotificationSettingsParams` types. Without an account both
+    throw `SuqoConfigError`.
+  - The HTTP layer can now send a `multipart/form-data` body (it leaves `Content-Type` to `fetch` so
+    the boundary is kept).
 - `webhooks.testDelivery(id)` now resolves `{ deliveryId }` (new `WebhookTestDelivery` type) instead
   of `void`: the id the test is sent with, i.e. the `X-SUQO-Delivery-Id` header and `delivery_id`
   body field your endpoint receives, so you can match the call to the request that arrives.
@@ -29,12 +49,6 @@ Additive only, so a minor: no type was removed or narrowed. Syncs the `/api/v1` 
 
 ### Not yet exposed
 
-- Sub-sellers, as in the PHP SDK: `GET /sub-sellers/`, `POST /sub-sellers/registration/` (a known
-  email now answers `202` with a consent request), `POST /sub-sellers/consent/{public_id}/verify/`,
-  `PATCH /sub-sellers/{public_id}/kyc/` (it replaces the removed `kyc-resubmit` route, which this
-  SDK never exposed), and the `Suqo-Account` header.
-- `GET`/`PATCH /configurations/notifications/`. It works only with `Suqo-Account`, so it waits
-  for sub-sellers.
 - `GET /products/{id}/`. It returns the dashboard's product shape (`id`, flat VAT fields, `user`,
   `plan[].billing_cycles`), not the list's (`product_id`, `vat`, `plan[].billing_periods`), so
   `Product` can't decode it. Held until the API settles which shape it returns.

@@ -13,6 +13,16 @@ import type {
   UpdateByopFeeParams,
   ByopFee,
   WebhookTestDelivery,
+  SubSeller,
+  SubSellerKyc,
+  SubSellerKycFields,
+  RegisterSubSellerParams,
+  ResubmitSubSellerKycParams,
+  SubSellerConsentRequest,
+  SubSellerRegistration,
+  UploadFile,
+  NotificationSettings,
+  UpdateNotificationSettingsParams,
 } from "../src/index.js";
 
 describe("public export surface", () => {
@@ -66,6 +76,22 @@ describe("public export surface", () => {
   it("exports WebhookTestDelivery from the package root", () => {
     const delivery: WebhookTestDelivery = { deliveryId: null };
     expect(delivery.deliveryId).toBeNull();
+  });
+
+  it("exports every sub-seller and notification-settings model type from the package root", () => {
+    const file: UploadFile = { filename: "pan.pdf", content: new Uint8Array() };
+    const update: UpdateNotificationSettingsParams = { buyerSmsNotificationsEnabled: false };
+    const shapes: [
+      SubSeller?,
+      SubSellerKyc?,
+      SubSellerKycFields?,
+      RegisterSubSellerParams?,
+      ResubmitSubSellerKycParams?,
+      SubSellerConsentRequest?,
+      SubSellerRegistration?,
+      NotificationSettings?,
+    ] = [];
+    expect([typeof file, update.buyerSmsNotificationsEnabled, shapes]).toEqual(["object", false, []]);
   });
 
   it("exports the pagination runtime helpers", () => {
