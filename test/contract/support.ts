@@ -398,7 +398,10 @@ export const handlers: HttpHandler[] = [
 
   http.post(`${SANDBOX_BASE_URL}/api/v1/webhooks/:id/test-delivery/`, async ({ request }) => {
     await capture(request);
-    return HttpResponse.json({ detail: "Test webhook enqueued." }, { status: 202 });
+    return HttpResponse.json(
+      { detail: "Test webhook enqueued.", delivery_id: "7f1c2a9e-0b6d-4c1e-9a54-3f2d8e6b1c70" },
+      { status: 202 },
+    );
   }),
 
   http.get(`${SANDBOX_BASE_URL}/api/v1/payouts/`, async ({ request }) => {

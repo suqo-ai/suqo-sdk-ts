@@ -44,6 +44,7 @@ export type {
   ReplaceWebhookParams,
   UpdateWebhookParams,
   WebhookSecret,
+  WebhookTestDelivery,
 } from "./Webhook.js";
 export type { Payout } from "./Payout.js";
 export type { BankAccount, CreateBankAccountParams, UpdateBankAccountParams } from "./BankAccount.js";

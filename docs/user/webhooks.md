@@ -123,7 +123,7 @@ await suqo.webhooks.replace(webhook.id, {                    // PUT — event an
 await suqo.webhooks.delete(webhook.id);                      // past delivery records are kept
 
 const { signingSecret } = await suqo.webhooks.retrieveSecret(); // pass as `secret` to verify()
-await suqo.webhooks.testDelivery(webhook.id);                // queues a signed test delivery
+const { deliveryId } = await suqo.webhooks.testDelivery(webhook.id); // queues a signed test delivery
 ```
 
 | Method | HTTP | Notes |
@@ -135,7 +135,7 @@ await suqo.webhooks.testDelivery(webhook.id);                // queues a signed 
 | `update(id, params)` | `PATCH` | Partial — `{ isActive: false }` pauses deliveries without deleting the webhook |
 | `delete(id)` | `DELETE` | Resolves to `undefined` |
 | `retrieveSecret()` | `GET` | Creates the secret on the first call; it can't be rotated through the API. Treat it like a password — never log it |
-| `testDelivery(id)` | `POST` | Resolves once queued; the delivery itself arrives asynchronously |
+| `testDelivery(id)` | `POST` | Resolves once queued with `{ deliveryId }` — the `X-SUQO-Delivery-Id` header (and `delivery_id` body field) the test arrives with, so you can match it at your endpoint. The delivery itself arrives asynchronously |
 
 `replace` and `update` follow the same rule as the rest of the SDK: `update` is always a partial change (as on [`customers.update()`](customers.md)), and `replace` is the full overwrite. Every method that takes an id throws `SuqoConfigError` for an empty, `"."` or `".."` id, before any request. None of the writes are retried automatically.
 

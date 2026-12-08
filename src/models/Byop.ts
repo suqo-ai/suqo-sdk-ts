@@ -37,16 +37,38 @@ export interface PaymentMethod {
 
 /**
  * What `byop.replaceCredentials(id, credentials)` accepts: `paymentType` (the method's
- * `PaymentMethod.paymentType`) plus every credential field that gateway needs. All fields are
- * required and none may be empty; checkboxes are confirmations and must be `true`; any other key
- * is refused. TypeScript checks this at compile time; at runtime the API does, and a refused set
+ * `PaymentMethod.paymentType`) plus every credential field that gateway needs. Every field is
+ * required and none may be empty, except eSewa's optional `intentMerchantSecret`; checkboxes are
+ * confirmations and must be `true`; any other key is refused. TypeScript checks this at compile time; at runtime the API does, and a refused set
  * is a `ValidationError` whose `fieldErrors` use the snake_case wire names. Keys are camelCase
  * (a snake_case key throws `SuqoConfigError`) and are sent snake_case (`merchantSecret` →
  * `merchant_secret`); `paymentType` is never sent. Text/secret values are capped at 500
  * characters; files (`pfx`, `privateKey`) are base64 strings under 2.5 MB.
  */
 export type ByopCredentials =
-  | { paymentType: "esewa" | "esewa_intent"; productCode: string; merchantSecret: string }
+  | {
+      paymentType: "esewa";
+      productCode: string;
+      merchantSecret: string;
+      /**
+       * Optional. Your eSewa Intent access key: turns on eSewa's mobile (Intent) payments for this
+       * method. Left out (or `""`), a mobile buyer gets eSewa's web form.
+       */
+      intentMerchantSecret?: string;
+    }
+  | {
+      /**
+       * Retired by the API (2026-11-26): eSewa mobile payments now run on the `esewa` method with
+       * `intentMerchantSecret`, and saving credentials for an `esewa_intent` method is refused
+       * (`ValidationError`, "This payment method is not available."). Kept so existing code still
+       * compiles; it will be removed in the next major.
+       *
+       * @deprecated Use `paymentType: "esewa"` with `intentMerchantSecret`.
+       */
+      paymentType: "esewa_intent";
+      productCode: string;
+      merchantSecret: string;
+    }
   | { paymentType: "khalti"; merchantSecret: string }
   | {
       paymentType: "nps";

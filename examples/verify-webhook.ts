@@ -10,8 +10,13 @@
  * same way SUQO's backend does — HMAC-SHA256 over `${timestamp}.${rawBody}` — to demonstrate a
  * genuine delivery, a tampered one, and a stale one, all in one self-contained run.
  *
+ * Set SUQO_WEBHOOK_ID to one of your webhooks' ids to also queue a real test delivery to its
+ * endpoint (`webhooks.testDelivery()` — the one network call here) and print its `deliveryId`, the
+ * `X-SUQO-Delivery-Id` header your endpoint will receive.
+ *
  * Run with a sandbox key — either inline, or via a .env file (see examples/README.md):
  *   SUQO_API_KEY=su_test_key_... npx tsx examples/verify-webhook.ts
+ *   SUQO_API_KEY=su_test_key_... SUQO_WEBHOOK_ID=whk_... npx tsx examples/verify-webhook.ts
  */
 import "dotenv/config";
 import { createHmac } from "node:crypto";
@@ -82,6 +87,14 @@ console.log(
 
 // The real thing to remember: verify against the raw, unparsed body from the request, not a
 // JSON.parse()'d-and-reserialized one — see docs/user/webhooks.md for why that trips people up.
+
+const webhookId = process.env.SUQO_WEBHOOK_ID;
+if (webhookId) {
+  // Queues a signed test delivery; match the request your endpoint receives by its
+  // X-SUQO-Delivery-Id header (or `delivery_id` in the body).
+  const { deliveryId } = await suqo.webhooks.testDelivery(webhookId);
+  console.log(`\nTest delivery queued: ${deliveryId ?? "(no id returned)"}`);
+}
 
 function requireEnv(name: string): string {
   const value = process.env[name];

@@ -12,6 +12,7 @@ import type {
   ByopCredentials,
   UpdateByopFeeParams,
   ByopFee,
+  WebhookTestDelivery,
 } from "../src/index.js";
 
 describe("public export surface", () => {
@@ -60,6 +61,11 @@ describe("public export surface", () => {
     expect(credentials.paymentType).toBe("khalti");
     expect(fee.processingFee).toBeNull();
     expect(shapes).toEqual([]);
+  });
+
+  it("exports WebhookTestDelivery from the package root", () => {
+    const delivery: WebhookTestDelivery = { deliveryId: null };
+    expect(delivery.deliveryId).toBeNull();
   });
 
   it("exports the pagination runtime helpers", () => {

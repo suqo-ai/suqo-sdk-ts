@@ -74,6 +74,7 @@ export {
   type ReplaceWebhookParams,
   type UpdateWebhookParams,
   type WebhookSecret,
+  type WebhookTestDelivery,
   type Payout,
   type BankAccount,
   type CreateBankAccountParams,

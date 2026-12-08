@@ -7,6 +7,38 @@ adheres to [Semantic Versioning](https://semver.org/) per [`specs/versioning.md`
 
 ## [Unreleased]
 
+Additive only, so a minor: no type was removed or narrowed. Syncs the `/api/v1` changes since
+2026-11-25 (API v1.6.3).
+
+### Added
+
+- `webhooks.testDelivery(id)` now resolves `{ deliveryId }` (new `WebhookTestDelivery` type) instead
+  of `void`: the id the test is sent with, i.e. the `X-SUQO-Delivery-Id` header and `delivery_id`
+  body field your endpoint receives, so you can match the call to the request that arrives.
+  `null` if the API sends none. Code that ignored the old `void` result is unaffected.
+- `ByopCredentials` for `esewa` takes an optional `intentMerchantSecret` (sent as
+  `intent_merchant_secret`), your eSewa Intent access key. It turns on eSewa mobile payments for
+  that method; without it, mobile buyers get the web form.
+
+### Deprecated
+
+- `ByopCredentials` with `paymentType: "esewa_intent"`. The API retired that method type
+  (2026-11-26): eSewa mobile payments now run on `esewa`, and saving credentials for an
+  `esewa_intent` method is refused with a `ValidationError`. The variant stays in the type until the
+  next major. `PaymentType` still includes `"esewa_intent"` so older payment-method rows decode.
+
+### Not yet exposed
+
+- Sub-sellers, as in the PHP SDK: `GET /sub-sellers/`, `POST /sub-sellers/registration/` (a known
+  email now answers `202` with a consent request), `POST /sub-sellers/consent/{public_id}/verify/`,
+  `PATCH /sub-sellers/{public_id}/kyc/` (it replaces the removed `kyc-resubmit` route, which this
+  SDK never exposed), and the `Suqo-Account` header.
+- `GET`/`PATCH /configurations/notifications/`. It works only with `Suqo-Account`, so it waits
+  for sub-sellers.
+- `GET /products/{id}/`. It returns the dashboard's product shape (`id`, flat VAT fields, `user`,
+  `plan[].billing_cycles`), not the list's (`product_id`, `vat`, `plan[].billing_periods`), so
+  `Product` can't decode it. Held until the API settles which shape it returns.
+
 ## [2.2.1] - 2026-11-25
 
 ### Fixed

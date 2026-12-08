@@ -151,7 +151,7 @@ suqo.webhooks.replace(id, params)                           // -> Webhook (PUT, 
 suqo.webhooks.update(id, params)                            // -> Webhook (PATCH, given fields only)
 suqo.webhooks.delete(id)                                    // -> void
 suqo.webhooks.retrieveSecret()                              // -> WebhookSecret
-suqo.webhooks.testDelivery(id)                              // -> void
+suqo.webhooks.testDelivery(id)                              // -> WebhookTestDelivery
 suqo.webhooks.verify({ rawBody, signature, timestamp, secret, toleranceSec? }) // -> boolean, no network
 
 suqo.payouts.create()                                       // -> Payout (no args)

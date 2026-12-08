@@ -239,6 +239,35 @@ describe("ByopResource", () => {
     expect(lastCall().body).toEqual({ shop_token: "t" });
   });
 
+  it("replaceCredentials() sends eSewa's optional intentMerchantSecret as intent_merchant_secret", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ detail: "Credentials saved successfully." }),
+    );
+    await byop().replaceCredentials(PM_ID, {
+      paymentType: "esewa",
+      productCode: "EPAYTEST",
+      merchantSecret: "s",
+      intentMerchantSecret: "i",
+    });
+    expect(lastCall().body).toEqual({
+      product_code: "EPAYTEST",
+      merchant_secret: "s",
+      intent_merchant_secret: "i",
+    });
+  });
+
+  it("replaceCredentials() accepts an eSewa set without intentMerchantSecret", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ detail: "Credentials saved successfully." }),
+    );
+    await byop().replaceCredentials(PM_ID, {
+      paymentType: "esewa",
+      productCode: "EPAYTEST",
+      merchantSecret: "s",
+    });
+    expect(lastCall().body).toEqual({ product_code: "EPAYTEST", merchant_secret: "s" });
+  });
+
   it("replaceCredentials() leaves a missing field to the API, surfaced as ValidationError", async () => {
     const body = { product_code: ["This field is required."] };
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(body, 400));

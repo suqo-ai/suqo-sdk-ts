@@ -209,12 +209,17 @@ describe("contract: response decoding", () => {
     expect(session.sellerDetails.businessLogo).toBeNull();
   });
 
-  it("webhooks.list()/retrieveSecret() decode camelCase; delete()/testDelivery() resolve to undefined", async () => {
+  it("webhooks.list()/retrieveSecret() decode camelCase; delete() resolves to undefined", async () => {
     const [webhook] = await client().webhooks.list();
     expect(webhook?.endpointUrl).toBe("https://example.com/hooks/suqo");
     await expect(client().webhooks.retrieveSecret()).resolves.toEqual({ signingSecret: "whsec_contract_test" });
     await expect(client().webhooks.delete("whk_contract01")).resolves.toBeUndefined();
-    await expect(client().webhooks.testDelivery("whk_contract01")).resolves.toBeUndefined();
+  });
+
+  it("webhooks.testDelivery() decodes delivery_id as deliveryId", async () => {
+    await expect(client().webhooks.testDelivery("whk_contract01")).resolves.toEqual({
+      deliveryId: "7f1c2a9e-0b6d-4c1e-9a54-3f2d8e6b1c70",
+    });
   });
 
   it("byop.listPaymentMethods()/updateProcessingFee() decode camelCase; replaceCredentials() resolves to undefined", async () => {
