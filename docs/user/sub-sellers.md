@@ -1,5 +1,7 @@
 # Sub-sellers
 
+> **Runnable examples:** [`examples/sub-sellers.ts`](../../examples/sub-sellers.ts) (list, `withAccount()`, notification settings) and [`examples/register-sub-seller.ts`](../../examples/register-sub-seller.ts) (register, consent, KYC resubmission).
+
 A sub-seller is a business your account acts for. You add it, by registering it or by getting its consent if it's already on SUQO. Then you act as it: a `withAccount()` client sends its id as the `Suqo-Account` header, so every call runs as that business.
 
 Your own account must be KYC-verified to manage sub-sellers (`KycRequiredError` otherwise).

@@ -50,6 +50,25 @@ Override via env vars (default `9000000000` / `jane@example.com`):
 SUQO_TEST_PHONE=9000000000 SUQO_TEST_EMAIL=you@example.com npx tsx examples/subscriptions.ts
 ```
 
+## Opt-in writes
+
+Scripts are read-only unless you set the env var that opts into a write. These ones have real
+effects, so read the script's header first:
+
+| Env vars | Script | What happens |
+| --- | --- | --- |
+| `SUB_SELLER_REGISTER_EMAIL` + `SUB_SELLER_DOCUMENT` (file path) | `register-sub-seller.ts` | Creates a real sub-seller account and emails it an invitation; its KYC goes to review. Optional: `SUB_SELLER_PHONE`, `SUB_SELLER_LOGO`, `SUB_SELLER_BUSINESS_NAME`, `SUB_SELLER_CONTACT_NAME`, `SUB_SELLER_ADDRESS`, `SUB_SELLER_TAX_TYPE` (`pan`/`vat`), `SUB_SELLER_TAX_NUMBER`. An email already on SUQO becomes a consent request instead |
+| `SUB_SELLER_CONSENT_EMAIL` | `register-sub-seller.ts` | Emails that business a one-time code |
+| `SUB_SELLER_CONSENT_ID` + `SUB_SELLER_CODE` | `register-sub-seller.ts` | Adds the business once the code checks out |
+| `SUQO_SUB_SELLER_ID` + `SUB_SELLER_KYC_DOCUMENT` | `register-sub-seller.ts` | Resubmits that sub-seller's KYC document (only after a rejection) |
+| `SUQO_SUB_SELLER_ID` + `SUQO_BUYER_EMAIL` / `SUQO_BUYER_SMS` (`on`/`off`) | `sub-sellers.ts` | Turns buyer email/SMS on or off for your sales of that business |
+| `BYOP_PAYMENT_METHOD_ID` + `BYOP_FEE` | `byop.ts` | Sets that method's processing fee (`clear` removes it) |
+| `BYOP_ESEWA_METHOD_ID` + `ESEWA_PRODUCT_CODE` + `ESEWA_SECRET` (+ `ESEWA_INTENT_SECRET`) | `byop.ts` | **Replaces** your eSewa credentials and emails your company address |
+| `SUQO_WEBHOOK_ID` | `verify-webhook.ts` | Queues a signed test delivery to that webhook's endpoint |
+
+Files you upload must have an extension that matches their content (`.pdf`, `.png`, `.jpg`,
+`.webp`); the API checks the leading bytes.
+
 ## What's here
 
 | Script                                       | Shows                                                                                     |
@@ -58,10 +77,11 @@ SUQO_TEST_PHONE=9000000000 SUQO_TEST_EMAIL=you@example.com npx tsx examples/subs
 | [`checkout-session.ts`](checkout-session.ts) | `checkoutSessions.create`/`retrieve`, and handling the rate limit.                        |
 | [`list-products.ts`](list-products.ts)       | Browsing the catalog — works pre-KYC.                                                     |
 | [`subscriptions.ts`](subscriptions.ts)       | `create` (legacy)/`cancel`/`updateBillingCycle`/`resume`.                                 |
-| [`byop.ts`](byop.ts)                         | `byop.listPaymentMethods`, and `updateProcessingFee` when `BYOP_PAYMENT_METHOD_ID`/`BYOP_FEE` are set. |
+| [`byop.ts`](byop.ts)                         | `byop.listPaymentMethods`; `updateProcessingFee` when `BYOP_PAYMENT_METHOD_ID`/`BYOP_FEE` are set; `replaceCredentials` for eSewa (with the optional `intentMerchantSecret`) when `BYOP_ESEWA_METHOD_ID`/`ESEWA_PRODUCT_CODE`/`ESEWA_SECRET` are set. |
 | [`list-customers.ts`](list-customers.ts)     | `list`/`retrieve` — read-only (doesn't exercise `create`/`update`).                       |
 | [`list-payouts.ts`](list-payouts.ts)         | `list`/`retrieve` — read-only.                                                            |
-| [`sub-sellers.ts`](sub-sellers.ts)           | `subSellers.autoPaging`, and `withAccount()` → `products.list`/`notificationSettings.retrieve` when `SUQO_SUB_SELLER_ID` is set. Read-only. |
+| [`sub-sellers.ts`](sub-sellers.ts)           | `subSellers.autoPaging`; `withAccount()` → `products.list`/`notificationSettings.retrieve` when `SUQO_SUB_SELLER_ID` is set; `notificationSettings.update` when `SUQO_BUYER_EMAIL`/`SUQO_BUYER_SMS` (`on`/`off`) are set too. |
+| [`register-sub-seller.ts`](register-sub-seller.ts) | `subSellers.register` (multipart KYC upload), `requestConsent`/`verifyConsent` and `resubmitKyc` — each only when its env vars are set. Does nothing otherwise. |
 | [`verify-webhook.ts`](verify-webhook.ts)     | Signature verification, including a tampered and a stale delivery. Makes no network call unless `SUQO_WEBHOOK_ID` is set, then queues a `webhooks.testDelivery` and prints its `deliveryId`. |
 
 ## What this doesn't cover
@@ -71,3 +91,10 @@ a fixed demo dataset. Whichever data these print is genuinely yours.
 
 For the full API surface (pagination, error handling, all constructor options), see
 [`../docs/user/`](../docs/user/).
+
+## Keeping examples complete
+
+Every SDK method that calls an API route appears in at least one script here. A method that
+writes runs only behind an env var, so a plain run stays read-only; list that env var in
+[Opt-in writes](#opt-in-writes). A change that adds or changes a route adds or extends its
+example in the same PR, and links the example from the resource's page in `docs/user/`.

@@ -1,5 +1,7 @@
 # Webhooks
 
+> **Runnable example:** [`examples/verify-webhook.ts`](../../examples/verify-webhook.ts) — signature verification, and `testDelivery()` with its `deliveryId` when `SUQO_WEBHOOK_ID` is set.
+
 `suqo.webhooks` does two jobs:
 
 - **`verify()`** confirms an inbound delivery genuinely came from SUQO and hasn't been tampered with or replayed. It makes **no network call** and stores no secret — you pass your own webhook signing secret into every call, and it's never logged or cached by the SDK.

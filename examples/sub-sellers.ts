@@ -3,12 +3,14 @@
  *
  * Read-only by default: lists your sub-sellers and their KYC status. Set SUQO_SUB_SELLER_ID to act
  * as one — it lists that business's products and reads your buyer-notification settings for it.
- * Registering is left out on purpose (it creates a real account and emails the business); see
- * docs/user/sub-sellers.md. Your account must be KYC-verified.
+ * Also set SUQO_BUYER_EMAIL and/or SUQO_BUYER_SMS to `on` or `off` to change those settings (they
+ * govern only your own sales of that business). Registering, consent and KYC resubmission are in
+ * register-sub-seller.ts. Your account must be KYC-verified.
  *
  * Run with a sandbox key — either inline, or via a .env file (see examples/README.md):
  *   SUQO_API_KEY=su_test_key_... npx tsx examples/sub-sellers.ts
  *   SUQO_API_KEY=su_test_key_... SUQO_SUB_SELLER_ID=usr_... npx tsx examples/sub-sellers.ts
+ *   SUQO_API_KEY=su_test_key_... SUQO_SUB_SELLER_ID=usr_... SUQO_BUYER_SMS=off npx tsx examples/sub-sellers.ts
  */
 import "dotenv/config";
 import { KycRequiredError, PermissionDeniedError, SuqoClient } from "@suqo/sdk";
@@ -28,11 +30,24 @@ if (subSellerId) {
     const products = await shop.products.list();
     console.log(`\n${subSellerId} has ${products.count} active product(s).`);
 
-    const settings = await shop.notificationSettings.retrieve();
+    let settings = await shop.notificationSettings.retrieve();
     console.log(
       `Buyer notifications for your sales: email=${settings.buyerEmailNotificationsEnabled} ` +
         `sms=${settings.buyerSmsNotificationsEnabled}`,
     );
+
+    // Opt-in write: send only the switch(es) you set.
+    const email = onOff("SUQO_BUYER_EMAIL");
+    const sms = onOff("SUQO_BUYER_SMS");
+    if (email !== undefined || sms !== undefined) {
+      settings = await shop.notificationSettings.update({
+        ...(email !== undefined ? { buyerEmailNotificationsEnabled: email } : {}),
+        ...(sms !== undefined ? { buyerSmsNotificationsEnabled: sms } : {}),
+      });
+      console.log(
+        `Updated: email=${settings.buyerEmailNotificationsEnabled} sms=${settings.buyerSmsNotificationsEnabled}`,
+      );
+    }
   } catch (err) {
     if (err instanceof PermissionDeniedError)
       console.error(`\nNot one of your sub-sellers: ${err.message}`);
@@ -40,6 +55,14 @@ if (subSellerId) {
       console.error(`\nKYC not verified yet: ${err.message}`);
     else throw err;
   }
+}
+
+/** `on` → true, `off` → false, unset → undefined; anything else is a mistake worth stopping on. */
+function onOff(name: string): boolean | undefined {
+  const value = process.env[name];
+  if (value === undefined || value === "") return undefined;
+  if (value === "on" || value === "off") return value === "on";
+  throw new Error(`${name} must be "on" or "off", got "${value}".`);
 }
 
 function requireEnv(name: string): string {

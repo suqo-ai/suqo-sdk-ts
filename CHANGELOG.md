@@ -40,6 +40,16 @@ Additive only, so a minor: no type was removed or narrowed. Syncs the `/api/v1` 
   `intent_merchant_secret`), your eSewa Intent access key. It turns on eSewa mobile payments for
   that method; without it, mobile buyers get the web form.
 
+### Docs
+
+- New user guide [`docs/user/sub-sellers.md`](docs/user/sub-sellers.md) and a Sub-sellers section in
+  the README. `rate-limiting.md` lists the sub-seller writes and `webhooks.testDelivery()`.
+- Every new method has a runnable example: new `examples/sub-sellers.ts` and
+  `examples/register-sub-seller.ts`; `examples/byop.ts` can save eSewa credentials (with
+  `intentMerchantSecret`); `examples/verify-webhook.ts` can queue a `testDelivery()`. Writes run
+  only behind env vars, listed in `examples/README.md` under *Opt-in writes*. The user guides for
+  sub-sellers, BYOP and webhooks link their examples.
+
 ### Deprecated
 
 - `ByopCredentials` with `paymentType: "esewa_intent"`. The API retired that method type

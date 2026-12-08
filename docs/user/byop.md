@@ -1,5 +1,7 @@
 # BYOP (bring your own payment)
 
+> **Runnable example:** [`examples/byop.ts`](../../examples/byop.ts) — list methods, set a fee, and save eSewa credentials (with the optional `intentMerchantSecret`).
+
 `suqo.byop` lets an account collect payments on its **own** gateway accounts (eSewa, Khalti, NPS, connectIPS, Fonepay) instead of Suqo's. Suqo switches an account to BYOP — the API can't. Until then `replaceCredentials()` and `updateProcessingFee()` throw `PermissionDeniedError` ("Your own payment account isn't enabled."); `listPaymentMethods()` still works.
 
 ## List payment methods
