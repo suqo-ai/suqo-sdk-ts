@@ -1095,6 +1095,7 @@ export interface components {
         CreateBankAccountRequest: {
             bank_name: string;
             account_name: string;
+            /** @description Letters and digits only, no spaces or symbols. A string, so leading zeros are kept. */
             account_number: string;
             branch: string;
         };
@@ -1103,6 +1104,7 @@ export interface components {
             code: string;
             bank_name?: string;
             account_name?: string;
+            /** @description Letters and digits only, no spaces or symbols. A string, so leading zeros are kept. */
             account_number?: string;
             branch?: string;
         };

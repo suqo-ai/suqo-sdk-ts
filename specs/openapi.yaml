@@ -2007,7 +2007,12 @@ components:
       properties:
         bank_name: { type: string }
         account_name: { type: string }
-        account_number: { type: string, minLength: 7, maxLength: 21 }
+        account_number:
+          type: string
+          minLength: 7
+          maxLength: 21
+          pattern: '^[A-Za-z0-9]+$'
+          description: Letters and digits only, no spaces or symbols. A string, so leading zeros are kept.
         branch: { type: string }
 
     UpdateBankAccountRequest:
@@ -2023,7 +2028,12 @@ components:
             API accepts.
         bank_name: { type: string }
         account_name: { type: string }
-        account_number: { type: string, minLength: 7, maxLength: 21 }
+        account_number:
+          type: string
+          minLength: 7
+          maxLength: 21
+          pattern: '^[A-Za-z0-9]+$'
+          description: Letters and digits only, no spaces or symbols. A string, so leading zeros are kept.
         branch: { type: string }
 
     BankAccountError:
