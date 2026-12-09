@@ -13,7 +13,7 @@
 | `byop.replaceCredentials()`, `byop.updateProcessingFee()` | Not published | `429` → `RateLimitError` |
 | `webhooks.testDelivery()` | 10 a minute, per account (default) | `429` → `RateLimitError` |
 | `subSellers.register()`, `subSellers.requestConsent()`, `subSellers.resubmitKyc()` | 10 an hour combined, per account (default) | `429` → `RateLimitError` |
-| `subSellers.verifyConsent()` | 20 an hour, per account (default) | `429` → `RateLimitError` |
+| `subSellers.verifyConsent()` | 20 an hour, per account (backend default `THROTTLE_RATE_SUB_SELLER_CONSENT`; not in Swagger) | `429` → `RateLimitError` |
 
 Every other endpoint is unlimited today.
 

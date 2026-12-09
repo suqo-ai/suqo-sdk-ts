@@ -204,7 +204,8 @@ export class SubSellersResource {
    * Checks the code the business gave you and, on success, adds it: resolves the {@link SubSeller}
    * to pass to `suqo.withAccount()`. A consent allows 5 wrong tries and 10 minutes; every failure
    * (wrong, expired or reused code, unknown `consentId`) is the same `ValidationError` on
-   * `fieldErrors.code`. Rate-limited (20 an hour by default); never retried.
+   * `fieldErrors.code`. Rate-limited per account (20 an hour by default, from be-suqo's
+   * `THROTTLE_RATE_SUB_SELLER_CONSENT`; Swagger doesn't state the figure); never retried.
    */
   async verifyConsent(consentId: string, code: string): Promise<SubSeller> {
     this.#assertOwnAccount("verifyConsent");
