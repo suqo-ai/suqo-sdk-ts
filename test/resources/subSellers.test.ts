@@ -172,6 +172,13 @@ describe("SubSellersResource", () => {
     ]);
   });
 
+  it("register() accepts no tax document and leaves both tax keys out", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wireSubSeller, 201));
+    const { taxDocumentType: _type, number: _number, ...withoutTax } = registration;
+    await subSellers().register(withoutTax);
+    expect(formKeys(lastForm())).not.toContain("tax_document_type");
+  });
+
   it("register() sends a file under its filename", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wireSubSeller, 201));
     await subSellers().register(registration);

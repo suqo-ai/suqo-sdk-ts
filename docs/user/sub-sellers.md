@@ -48,8 +48,8 @@ const res = await suqo.subSellers.register({
   legalBusinessName: "Example Traders Pvt. Ltd.",
   contactPersonName: "Sita Sharma",
   businessAddress: "Kathmandu",
-  taxDocumentType: "pan", // or "vat"
-  number: "123456789", // at least 9 characters
+  taxDocumentType: "pan", // or "vat"; optional, but see "Tax document" below
+  number: "123456789", // at least 9 characters; required when taxDocumentType is set
   registrationDocument: { filename: "pan.pdf", content: await readFile("pan.pdf") },
   businessLogo: { filename: "logo.png", content: await readFile("logo.png") }, // optional
 });
@@ -63,6 +63,7 @@ if (res.result === "created") {
 ```
 
 - **Files.** Pass a file as a `File`, whose `name` is used, or as `{ filename, content }` where `content` is a `Blob`, `ArrayBuffer` or `Uint8Array` (a Node `Buffer` works). The extension must match the content, because the API checks the file's leading bytes. `registrationDocument` can be a PDF, PNG, JPEG or WebP. Each file is capped at 20 MB. A `Blob` with no filename throws `SuqoConfigError`.
+- **Tax document.** `taxDocumentType` and `number` are optional, and `number` is required once `taxDocumentType` is set. Without them the registration still succeeds, but the KYC starts at `KYC_INCOMPLETE` rather than `KYC_VERIFICATION_PENDING`, and the business can't be billed until you send both through `resubmitKyc()`.
 - **What happens next.** The new account starts at `KYC_VERIFICATION_PENDING`, and the business is emailed an invitation to set a password.
 - **Errors.** A rejected field throws `ValidationError`, and its `fieldErrors` keys are the snake_case wire names, for example `err.fieldErrors.legal_business_name`. If you already act for the business, the error is on `fieldErrors.email`.
 - **Rate limit and retries.** Registration is rate-limited to 10 an hour per account by default, shared with `requestConsent()` and `resubmitKyc()`, and throws `RateLimitError` over the limit. It is never retried.
@@ -79,7 +80,7 @@ const shop = suqo.withAccount(subSeller.id);
 - **The answer to `requestConsent()` never says whether a code went out.** You get the same answer either way.
 - **If the email isn't on SUQO,** `requestConsent()` throws `ValidationError` for the missing KYC fields, because the API treats the call as a registration. Use `register()` instead.
 - **Each consent allows 5 wrong tries and lasts 10 minutes.** Any failure (a wrong, expired or reused code, or an unknown `consentId`) throws the same `ValidationError`, on `fieldErrors.code`.
-- **Rate limit.** `verifyConsent()` is limited to 20 an hour by default.
+- **Rate limit.** `verifyConsent()` is limited per account: 20 an hour by default (be-suqo's `THROTTLE_RATE_SUB_SELLER_CONSENT`; Swagger doesn't publish the figure).
 
 ## KYC
 

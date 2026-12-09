@@ -47,9 +47,13 @@ export interface SubSellerKycFields {
   legalBusinessName: string;
   contactPersonName: string;
   businessAddress: string;
-  taxDocumentType: TaxDocumentType;
-  /** The PAN or VAT number, at least 9 characters. */
-  number: string;
+  /**
+   * Optional. When set, `number` is required too. Registering without them is accepted, but the
+   * KYC is then incomplete (`KYC_INCOMPLETE`) until both are sent through `resubmitKyc()`.
+   */
+  taxDocumentType?: TaxDocumentType;
+  /** The PAN or VAT number, at least 9 characters. Optional; required when `taxDocumentType` is set. */
+  number?: string;
   /** PDF, PNG, JPEG or WebP, at most 20 MB. */
   registrationDocument: UploadFile;
   /** Optional image, at most 20 MB. */
