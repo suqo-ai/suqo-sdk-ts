@@ -537,6 +537,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sub-sellers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List sub-sellers
+         * @description Paginated sub-seller accounts owned by your account, newest first, 20 per page by default and 100 at most. Deactivated ones are left out. Refused with the `Suqo-Account` header. Swagger operationId `sub-sellers_list`.
+         */
+        get: operations["listSubSellers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sub-sellers/registration/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a sub-seller, or ask an existing business for consent
+         * @description Creates a sub-seller under your account and submits its KYC in one `multipart/form-data` call; it starts at `KYC_VERIFICATION_PENDING` (`KYC_INCOMPLETE` if the tax document is left out) and the business is emailed an invitation to set a password. If `email` already belongs to a SUQO account, nothing is created and only `email` is needed: the answer is 202 with a `consent_id` for `verifySubSellerConsent`, the same whether or not a code went out. Refused with the `Suqo-Account` header. Rate-limited per account (10 an hour by default, shared with `resubmitSubSellerKyc`). Swagger operationId `sub-sellers_registration_create`.
+         *     NOTE (write op): not auto-retried by the SDK.
+         */
+        post: operations["registerSubSeller"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sub-sellers/consent/{consent_id}/verify/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the consent code and add the business
+         * @description Sends the code the business gave you after a 202 from `registerSubSeller`. A request allows 5 wrong tries and 10 minutes; every failure (wrong, expired or reused code, unknown `consent_id`) is the same field-keyed 400 on `code`. Refused with the `Suqo-Account` header. Rate-limited per account. Swagger operationId `sub-sellers_consent_verify_create`.
+         *     NOTE (write op): not auto-retried by the SDK.
+         */
+        post: operations["verifySubSellerConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sub-sellers/{public_id}/kyc/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Resubmit a sub-seller's KYC
+         * @description Sends the KYC again, as `multipart/form-data`, for a sub-seller you act for. Only while its KYC is `KYC_RE_VERIFICATION` or `KYC_INCOMPLETE`; it then moves to `KYC_VERIFICATION_PENDING` for every parent. Send at least one field. Refused with the `Suqo-Account` header. Rate-limited, sharing the registration limit. Swagger operationId `sub-sellers_kyc_partial_update`.
+         *     NOTE (write op): not auto-retried by the SDK.
+         */
+        patch: operations["resubmitSubSellerKyc"];
+        trace?: never;
+    };
+    "/api/v1/configurations/notifications/": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A sub-seller's `usr_…` id: runs the call as that business. Optional on most routes; required here. The SDK sends it from a `withAccount()` client. */
+                "Suqo-Account": components["parameters"]["SuqoAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve notification settings
+         * @description Your buyer email/SMS override for the sub-seller selected by `Suqo-Account`; both on until turned off. Governs only your own sales of that business. Without the header: 400. Swagger operationId `configurations_notifications_read`.
+         */
+        get: operations["retrieveNotificationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update notification settings
+         * @description Changes either switch, or both, for the sub-seller selected by `Suqo-Account`. Without the header: 400. Swagger operationId `configurations_notifications_partial_update`.
+         *     NOTE (write op): not auto-retried by the SDK.
+         */
+        patch: operations["updateNotificationSettings"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1063,8 +1174,99 @@ export interface components {
             status_code?: "KYC_INCOMPLETE" | "KYC_VERIFICATION_PENDING";
             message?: string;
         };
+        WebhookTestDelivery: {
+            detail: string;
+            /** @description The id the test is sent with: the `X-SUQO-Delivery-Id` header and the `delivery_id` body field your endpoint receives. */
+            delivery_id?: string;
+        };
+        /** @enum {string} */
+        KycStatus: "KYC_INCOMPLETE" | "KYC_VERIFICATION_PENDING" | "KYC_VERIFIED" | "KYC_RE_VERIFICATION";
+        /** @enum {string} */
+        TaxDocumentType: "pan" | "vat";
+        SubSeller: {
+            /** @description `usr_…` — send it as `Suqo-Account`. */
+            id: string;
+            email: string;
+            legal_business_name: string | null;
+            kyc: {
+                status: components["schemas"]["KycStatus"];
+                /** @description Plain text, only while `status` is `KYC_RE_VERIFICATION`. */
+                rejection_reason: string | null;
+                /** Format: date-time */
+                resubmitted_at: string | null;
+                /** Format: date-time */
+                verified_at: string | null;
+            };
+            /** Format: date-time */
+            created_at: string;
+        };
+        SubSellerConsentRequest: {
+            /** @description `con_…` */
+            consent_id: string;
+            detail: string;
+        };
+        /** @description Any of the KYC fields, at least one. */
+        SubSellerKycRequest: {
+            /**
+             * Format: binary
+             * @description Optional image, at most 20 MB.
+             */
+            business_logo?: string;
+            legal_business_name?: string;
+            contact_person_name?: string;
+            business_address?: string;
+            tax_document_type?: components["schemas"]["TaxDocumentType"];
+            /** @description The PAN or VAT number. Required when `tax_document_type` is sent. */
+            number?: string;
+            /**
+             * Format: binary
+             * @description PDF, PNG, JPEG or WebP, at most 20 MB. The extension must match the content.
+             */
+            registration_document?: string;
+        };
+        /** @description Only `email` is needed when it already belongs to a SUQO account (the 202 consent path); otherwise the fields marked required. `tax_document_type` and `number` are optional (required in pairs); left out, the KYC starts `KYC_INCOMPLETE`. */
+        RegisterSubSellerRequest: {
+            /** Format: email */
+            email: string;
+            /** @description Optional Nepali mobile number (10 digits starting 96, 97 or 98). */
+            phone?: string;
+            /**
+             * Format: binary
+             * @description Optional image, at most 20 MB.
+             */
+            business_logo?: string;
+            legal_business_name: string;
+            contact_person_name: string;
+            business_address: string;
+            tax_document_type?: components["schemas"]["TaxDocumentType"];
+            /** @description The PAN or VAT number. Required when `tax_document_type` is sent. */
+            number?: string;
+            /**
+             * Format: binary
+             * @description PDF, PNG, JPEG or WebP, at most 20 MB. The extension must match the content.
+             */
+            registration_document: string;
+        };
+        NotificationSettings: {
+            buyer_email_notifications_enabled: boolean;
+            buyer_sms_notifications_enabled: boolean;
+        };
     };
     responses: {
+        /** @description Sent with a `Suqo-Account` header (sub-sellers are managed by the parent account only): `detail` alone. Your own KYC not verified: `status_code` and `message`, as on other endpoints. */
+        SubSellerForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "detail": "Not allowed with the Suqo-Account header."
+                 *     }
+                 */
+                "application/json": components["schemas"]["KycError"] | components["schemas"]["DetailError"];
+            };
+        };
         /** @description Missing / malformed / inactive key. */
         Unauthorized: {
             headers: {
@@ -1166,6 +1368,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description A sub-seller's `usr_…` id: runs the call as that business. Optional on most routes; required here. The SDK sends it from a `withAccount()` client. */
+        SuqoAccount: string;
         /** @description Page number (1-indexed). */
         Page: number;
         /** @description Results per page (max 100). */
@@ -1743,10 +1947,11 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "detail": "Test webhook enqueued."
+                     *       "detail": "Test webhook enqueued.",
+                     *       "delivery_id": "8f14e45f-ceea-4e7a-9b1d-2c3a4b5c6d7e"
                      *     }
                      */
-                    "application/json": components["schemas"]["DetailError"];
+                    "application/json": components["schemas"]["WebhookTestDelivery"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -2324,6 +2529,262 @@ export interface operations {
             403: components["responses"]["PermissionDenied"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["RateLimited"];
+        };
+    };
+    listSubSellers: {
+        parameters: {
+            query?: {
+                /** @description Page number (1-indexed). */
+                page?: components["parameters"]["Page"];
+                /** @description Results per page (max 100). */
+                page_size?: components["parameters"]["PageSize"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated list of sub-sellers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginationEnvelope"] & {
+                        results?: components["schemas"]["SubSeller"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["SubSellerForbidden"];
+        };
+    };
+    registerSubSeller: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["RegisterSubSellerRequest"];
+            };
+        };
+        responses: {
+            /** @description The new sub-seller. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubSeller"];
+                };
+            };
+            /** @description The email already holds an account; consent was requested. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubSellerConsentRequest"];
+                };
+            };
+            /** @description A field was rejected, or you already act for that account. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "email": [
+                     *         "You already act for this account."
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["SubSellerForbidden"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    verifySubSellerConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The `con_…` id from the 202. */
+                consent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The business, now a sub-seller you act for. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubSeller"];
+                };
+            };
+            /** @description The code is wrong or expired. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": [
+                     *         "Invalid or expired verification code."
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["SubSellerForbidden"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    resubmitSubSellerKyc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The sub-seller's `usr_…` id. */
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["SubSellerKycRequest"];
+            };
+        };
+        responses: {
+            /** @description The sub-seller, KYC pending again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubSeller"];
+                };
+            };
+            /** @description A field was rejected, the body was empty, or the KYC is under review or verified. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "non_field_errors": [
+                     *         "Your KYC is under review and can't be changed until it is reviewed."
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["SubSellerForbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    retrieveNotificationSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A sub-seller's `usr_…` id: runs the call as that business. Optional on most routes; required here. The SDK sends it from a `withAccount()` client. */
+                "Suqo-Account": components["parameters"]["SuqoAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current switches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            /** @description No `Suqo-Account` header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       "Send Suqo-Account to manage a sub-seller."
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["MessageList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateNotificationSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A sub-seller's `usr_…` id: runs the call as that business. Optional on most routes; required here. The SDK sends it from a `withAccount()` client. */
+                "Suqo-Account": components["parameters"]["SuqoAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    buyer_email_notifications_enabled?: boolean;
+                    buyer_sms_notifications_enabled?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The full settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            /** @description No `Suqo-Account` header, or an invalid field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageList"] | components["schemas"]["FieldError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }
