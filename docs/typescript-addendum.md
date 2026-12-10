@@ -168,8 +168,8 @@ suqo.byop.replaceCredentials(paymentMethodId, credentials)     // -> void (PATCH
 suqo.byop.updateProcessingFee(paymentMethodId, { processingFee })     // -> ByopFee (PATCH, null clears)
 suqo.subSellers.list({ page?, pageSize? })                  // -> Page<SubSeller>
 suqo.subSellers.register(params)                            // -> SubSellerRegistration (multipart; created | consent_requested)
-suqo.subSellers.requestConsent(email)                       // -> SubSellerConsentRequest
-suqo.subSellers.verifyConsent(consentId, code)              // -> SubSeller
+suqo.subSellers.requestConsent(email)                       // -> SubSellerConsent
+suqo.subSellers.verifyConsent(consentId, { code })          // -> SubSeller
 suqo.subSellers.resubmitKyc(subSellerId, params)            // -> SubSeller (multipart PATCH)
 suqo.withAccount(subSellerId)                               // -> SuqoClient sending Suqo-Account
 suqo.withAccount(id).notificationSettings.retrieve()        // -> NotificationSettings

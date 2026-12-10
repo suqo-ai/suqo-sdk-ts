@@ -1149,7 +1149,7 @@ paths:
           description: The email already holds an account; consent was requested.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SubSellerConsentRequest' }
+              schema: { $ref: '#/components/schemas/SubSellerConsent' }
         '400':
           description: A field was rejected, or you already act for that account.
           content:
@@ -1184,11 +1184,7 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [code]
-              properties:
-                code: { type: string, maxLength: 10 }
+            schema: { $ref: '#/components/schemas/VerifySubSellerConsentRequest' }
       responses:
         '200':
           description: The business, now a sub-seller you act for.
@@ -1288,11 +1284,7 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                buyer_email_notifications_enabled: { type: boolean }
-                buyer_sms_notifications_enabled: { type: boolean }
+            schema: { $ref: '#/components/schemas/UpdateNotificationSettingsRequest' }
       responses:
         '200':
           description: The full settings after the change.
@@ -2157,19 +2149,30 @@ components:
         id: { type: string, description: "`usr_…` — send it as `Suqo-Account`." }
         email: { type: string }
         legal_business_name: { type: [string, 'null'] }
-        kyc:
-          type: object
-          required: [status, rejection_reason, resubmitted_at, verified_at]
-          properties:
-            status: { $ref: '#/components/schemas/KycStatus' }
-            rejection_reason:
-              type: [string, 'null']
-              description: Plain text, only while `status` is `KYC_RE_VERIFICATION`.
-            resubmitted_at: { type: [string, 'null'], format: date-time }
-            verified_at: { type: [string, 'null'], format: date-time }
+        kyc: { $ref: '#/components/schemas/SubSellerKyc' }
         created_at: { type: string, format: date-time }
 
-    SubSellerConsentRequest:
+    SubSellerKyc:
+      type: object
+      required: [status, rejection_reason, resubmitted_at, verified_at]
+      properties:
+        status: { $ref: '#/components/schemas/KycStatus' }
+        rejection_reason:
+          type: [string, 'null']
+          description: Plain text, only while `status` is `KYC_RE_VERIFICATION`.
+        resubmitted_at: { type: [string, 'null'], format: date-time }
+        verified_at: { type: [string, 'null'], format: date-time }
+
+    VerifySubSellerConsentRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          maxLength: 10
+          description: The one-time code the business received by email.
+
+    SubSellerConsent:
       type: object
       required: [consent_id, detail]
       properties:
@@ -2232,6 +2235,13 @@ components:
     NotificationSettings:
       type: object
       required: [buyer_email_notifications_enabled, buyer_sms_notifications_enabled]
+      properties:
+        buyer_email_notifications_enabled: { type: boolean }
+        buyer_sms_notifications_enabled: { type: boolean }
+
+    UpdateNotificationSettingsRequest:
+      type: object
+      description: Either switch, or both.
       properties:
         buyer_email_notifications_enabled: { type: boolean }
         buyer_sms_notifications_enabled: { type: boolean }

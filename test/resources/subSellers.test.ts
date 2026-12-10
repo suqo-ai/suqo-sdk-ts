@@ -252,23 +252,23 @@ describe("SubSellersResource", () => {
     });
   });
 
-  it("verifyConsent(id, code) POSTs JSON { code } to /sub-sellers/consent/{id}/verify/", async () => {
+  it("verifyConsent(id, { code }) POSTs JSON { code } to /sub-sellers/consent/{id}/verify/", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wireSubSeller));
-    await subSellers().verifyConsent("con_Zx98Yw76Vu54Ts32", "123456");
+    await subSellers().verifyConsent("con_Zx98Yw76Vu54Ts32", { code: "123456" });
     expect(lastUrl()).toBe(`${BASE}/consent/con_Zx98Yw76Vu54Ts32/verify/`);
     expect(JSON.parse(lastInit().body as string)).toEqual({ code: "123456" });
   });
 
   it("verifyConsent() resolves the added sub-seller", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wireSubSeller));
-    await expect(subSellers().verifyConsent("con_1", "123456")).resolves.toEqual(subSeller);
+    await expect(subSellers().verifyConsent("con_1", { code: "123456" })).resolves.toEqual(subSeller);
   });
 
   it("verifyConsent() surfaces a wrong code as ValidationError on fieldErrors.code", async () => {
     const body = { code: ["Invalid or expired verification code."] };
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(body, 400));
     const err = await subSellers()
-      .verifyConsent("con_1", "000000")
+      .verifyConsent("con_1", { code: "000000" })
       .catch((e: unknown) => e);
     expect((err as ValidationError).fieldErrors).toEqual(body);
   });
@@ -304,7 +304,7 @@ describe("SubSellersResource", () => {
   });
 
   it.each([
-    ["verifyConsent", (s: SubSellersResource, id: string) => s.verifyConsent(id, "1")],
+    ["verifyConsent", (s: SubSellersResource, id: string) => s.verifyConsent(id, { code: "1" })],
     ["resubmitKyc", (s: SubSellersResource, id: string) => s.resubmitKyc(id, { number: "1" })],
   ] as const)('%s() rejects an empty, "." or ".." id before any request', async (_name, call) => {
     for (const id of ["", ".", ".."]) {
@@ -317,7 +317,7 @@ describe("SubSellersResource", () => {
     ["list", (s: SubSellersResource) => s.list()],
     ["register", (s: SubSellersResource) => s.register(registration)],
     ["requestConsent", (s: SubSellersResource) => s.requestConsent("a@example.com")],
-    ["verifyConsent", (s: SubSellersResource) => s.verifyConsent("con_1", "1")],
+    ["verifyConsent", (s: SubSellersResource) => s.verifyConsent("con_1", { code: "1" })],
     ["resubmitKyc", (s: SubSellersResource) => s.resubmitKyc("usr_1", { number: "1" })],
   ] as const)(
     "%s() on a withAccount() client throws SuqoConfigError before any request",

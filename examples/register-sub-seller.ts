@@ -82,7 +82,7 @@ try {
     ran = true;
     print(
       "Added",
-      await suqo.subSellers.verifyConsent(env.SUB_SELLER_CONSENT_ID, env.SUB_SELLER_CODE),
+      await suqo.subSellers.verifyConsent(env.SUB_SELLER_CONSENT_ID, { code: env.SUB_SELLER_CODE }),
     );
   }
 

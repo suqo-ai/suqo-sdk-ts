@@ -1190,19 +1190,24 @@ export interface components {
             id: string;
             email: string;
             legal_business_name: string | null;
-            kyc: {
-                status: components["schemas"]["KycStatus"];
-                /** @description Plain text, only while `status` is `KYC_RE_VERIFICATION`. */
-                rejection_reason: string | null;
-                /** Format: date-time */
-                resubmitted_at: string | null;
-                /** Format: date-time */
-                verified_at: string | null;
-            };
+            kyc: components["schemas"]["SubSellerKyc"];
             /** Format: date-time */
             created_at: string;
         };
-        SubSellerConsentRequest: {
+        SubSellerKyc: {
+            status: components["schemas"]["KycStatus"];
+            /** @description Plain text, only while `status` is `KYC_RE_VERIFICATION`. */
+            rejection_reason: string | null;
+            /** Format: date-time */
+            resubmitted_at: string | null;
+            /** Format: date-time */
+            verified_at: string | null;
+        };
+        VerifySubSellerConsentRequest: {
+            /** @description The one-time code the business received by email. */
+            code: string;
+        };
+        SubSellerConsent: {
             /** @description `con_…` */
             consent_id: string;
             detail: string;
@@ -1252,6 +1257,11 @@ export interface components {
         NotificationSettings: {
             buyer_email_notifications_enabled: boolean;
             buyer_sms_notifications_enabled: boolean;
+        };
+        /** @description Either switch, or both. */
+        UpdateNotificationSettingsRequest: {
+            buyer_email_notifications_enabled?: boolean;
+            buyer_sms_notifications_enabled?: boolean;
         };
     };
     responses: {
@@ -2590,7 +2600,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SubSellerConsentRequest"];
+                    "application/json": components["schemas"]["SubSellerConsent"];
                 };
             };
             /** @description A field was rejected, or you already act for that account. */
@@ -2626,9 +2636,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    code: string;
-                };
+                "application/json": components["schemas"]["VerifySubSellerConsentRequest"];
             };
         };
         responses: {
@@ -2760,10 +2768,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    buyer_email_notifications_enabled?: boolean;
-                    buyer_sms_notifications_enabled?: boolean;
-                };
+                "application/json": components["schemas"]["UpdateNotificationSettingsRequest"];
             };
         };
         responses: {

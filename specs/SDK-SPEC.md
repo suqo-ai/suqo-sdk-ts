@@ -188,7 +188,7 @@ client.subSellers.register({ email, phone?, legalBusinessName, contactPersonName
                     (multipart; number required when taxDocumentType is set)
 client.subSellers.requestConsent(email)
                  -> { consentId, detail }   (POST /sub-sellers/registration/ with email only)
-client.subSellers.verifyConsent(consentId, code)
+client.subSellers.verifyConsent(consentId, { code })
                  -> SubSeller   (POST /sub-sellers/consent/{consentId}/verify/)
 client.subSellers.resubmitKyc(subSellerId, params)
                  -> SubSeller   (multipart PATCH /sub-sellers/{subSellerId}/kyc/; at least one field)

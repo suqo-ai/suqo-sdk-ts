@@ -18,9 +18,10 @@ import type {
   SubSellerKycFields,
   RegisterSubSellerParams,
   ResubmitSubSellerKycParams,
-  SubSellerConsentRequest,
+  SubSellerConsent,
   SubSellerRegistration,
   UploadFile,
+  VerifySubSellerConsentParams,
   NotificationSettings,
   UpdateNotificationSettingsParams,
 } from "../src/index.js";
@@ -87,8 +88,9 @@ describe("public export surface", () => {
       SubSellerKycFields?,
       RegisterSubSellerParams?,
       ResubmitSubSellerKycParams?,
-      SubSellerConsentRequest?,
+      SubSellerConsent?,
       SubSellerRegistration?,
+      VerifySubSellerConsentParams?,
       NotificationSettings?,
     ] = [];
     expect([typeof file, update.buyerSmsNotificationsEnabled, shapes]).toEqual(["object", false, []]);

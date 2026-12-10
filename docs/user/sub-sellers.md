@@ -32,7 +32,7 @@ Every resource works through `shop` the same way it does on `suqo`. The only exc
 | `list(params?)` / `autoPaging(params?)` | `GET /sub-sellers/`                      | Active ones, newest first. Paginated                                                                        |
 | `register(params)`                      | `POST /sub-sellers/registration/`        | Creates the account and submits its KYC in one `multipart/form-data` call. See [Registering](#registering)  |
 | `requestConsent(email)`                 | `POST /sub-sellers/registration/`        | For a business already on SUQO. See [Adding a business already on SUQO](#adding-a-business-already-on-suqo) |
-| `verifyConsent(consentId, code)`        | `POST /sub-sellers/consent/{id}/verify/` | Adds the business; resolves the `SubSeller`                                                                 |
+| `verifyConsent(consentId, { code })`    | `POST /sub-sellers/consent/{id}/verify/` | Adds the business; resolves the `SubSeller`                                                                 |
 | `resubmitKyc(subSellerId, params)`      | `PATCH /sub-sellers/{id}/kyc/`           | Only the fields you pass. See [KYC](#kyc)                                                                   |
 
 A `SubSeller` is `{ id, email, legalBusinessName, kyc: { status, rejectionReason, resubmittedAt, verifiedAt }, createdAt }`. Pass its `id` to `withAccount()`.
@@ -73,7 +73,7 @@ if (res.result === "created") {
 ```ts
 const { consentId } = await suqo.subSellers.requestConsent("owner@business.example");
 // The business receives a one-time code by email and gives it to you.
-const subSeller = await suqo.subSellers.verifyConsent(consentId, "123456");
+const subSeller = await suqo.subSellers.verifyConsent(consentId, { code: "123456" });
 const shop = suqo.withAccount(subSeller.id);
 ```
 

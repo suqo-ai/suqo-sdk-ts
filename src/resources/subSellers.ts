@@ -11,9 +11,10 @@ import type {
   RegisterSubSellerParams,
   ResubmitSubSellerKycParams,
   SubSeller,
-  SubSellerConsentRequest,
+  SubSellerConsent,
   SubSellerRegistration,
   UploadFile,
+  VerifySubSellerConsentParams,
 } from "../models/index.js";
 import { assertPathId } from "../utils/index.js";
 
@@ -56,7 +57,7 @@ export function deserializeSubSeller(wire: WireSubSeller): SubSeller {
   };
 }
 
-function deserializeConsentRequest(wire: WireConsentRequest): SubSellerConsentRequest {
+function deserializeConsent(wire: WireConsentRequest): SubSellerConsent {
   return { consentId: wire.consent_id, detail: wire.detail };
 }
 
@@ -178,7 +179,7 @@ export class SubSellersResource {
     });
     // 201 carries the sub-seller, 202 a consent request; the body tells them apart.
     if ("consent_id" in wire)
-      return { result: "consent_requested", ...deserializeConsentRequest(wire) };
+      return { result: "consent_requested", ...deserializeConsent(wire) };
     return { result: "created", subSeller: deserializeSubSeller(wire) };
   }
 
@@ -190,14 +191,14 @@ export class SubSellersResource {
    * KYC fields; use {@link SubSellersResource.register} for a new business. Shares `register()`'s
    * rate limit; never retried.
    */
-  async requestConsent(email: string): Promise<SubSellerConsentRequest> {
+  async requestConsent(email: string): Promise<SubSellerConsent> {
     this.#assertOwnAccount("requestConsent");
     const wire = await this.#http.request<WireConsentRequest>({
       method: "POST",
       path: `${SUB_SELLERS_PATH}/registration`,
       body: toFormData({ email }, "subSellers.requestConsent"),
     });
-    return deserializeConsentRequest(wire);
+    return deserializeConsent(wire);
   }
 
   /**
@@ -207,13 +208,16 @@ export class SubSellersResource {
    * `fieldErrors.code`. Rate-limited per account (20 an hour by default, from be-suqo's
    * `THROTTLE_RATE_SUB_SELLER_CONSENT`; Swagger doesn't state the figure); never retried.
    */
-  async verifyConsent(consentId: string, code: string): Promise<SubSeller> {
+  async verifyConsent(
+    consentId: string,
+    params: VerifySubSellerConsentParams,
+  ): Promise<SubSeller> {
     this.#assertOwnAccount("verifyConsent");
     assertPathId(consentId, "subSellers.verifyConsent");
     const wire = await this.#http.request<WireSubSeller>({
       method: "POST",
       path: `${SUB_SELLERS_PATH}/consent/${encodeURIComponent(consentId)}/verify`,
-      body: { code },
+      body: { code: params.code },
     });
     return deserializeSubSeller(wire);
   }

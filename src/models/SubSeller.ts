@@ -68,15 +68,21 @@ export interface RegisterSubSellerParams extends SubSellerKycFields {
   phone?: string;
 }
 
+/** What `subSellers.verifyConsent(consentId, params)` accepts. */
+export interface VerifySubSellerConsentParams {
+  /** The one-time code the business received by email and gave you. */
+  code: string;
+}
+
 /** What `subSellers.resubmitKyc()` accepts: any of the KYC fields, at least one. */
 export type ResubmitSubSellerKycParams = Partial<SubSellerKycFields>;
 
 /**
  * The answer when the email already belongs to a SUQO account: nothing was created, and a code
  * may have gone to that business (the answer is the same either way). Send the code the business
- * gives you to `subSellers.verifyConsent(consentId, code)`.
+ * gives you to `subSellers.verifyConsent(consentId, { code })`.
  */
-export interface SubSellerConsentRequest {
+export interface SubSellerConsent {
   /** `con_…` */
   consentId: string;
   detail: string;
@@ -88,4 +94,4 @@ export interface SubSellerConsentRequest {
  */
 export type SubSellerRegistration =
   | { result: "created"; subSeller: SubSeller }
-  | ({ result: "consent_requested" } & SubSellerConsentRequest);
+  | ({ result: "consent_requested" } & SubSellerConsent);

@@ -19,12 +19,12 @@ Additive only, so a minor: no type was removed or narrowed. Syncs the `/api/v1` 
   - `suqo.subSellers`: `list()`/`autoPaging()`; `register(params)` creates the account and submits
     its KYC as `multipart/form-data`, resolving `{ result: "created", subSeller }`, or
     `{ result: "consent_requested", consentId }` when the email is already on SUQO;
-    `requestConsent(email)` and `verifyConsent(consentId, code)` add a business already on SUQO;
+    `requestConsent(email)` and `verifyConsent(consentId, { code })` add a business already on SUQO;
     `resubmitKyc(subSellerId, params)` resends KYC after a rejection. These manage your own
     sub-sellers, so on a `withAccount()` client they throw `SuqoConfigError` before any request.
     The writes are rate-limited and never retried.
   - New types: `SubSeller`, `SubSellerKyc`, `SubSellerKycFields`, `RegisterSubSellerParams`,
-    `ResubmitSubSellerKycParams`, `SubSellerConsentRequest`, `SubSellerRegistration`,
+    `ResubmitSubSellerKycParams`, `SubSellerConsent`, `SubSellerRegistration`, `VerifySubSellerConsentParams`,
     `UploadFile` (a `File`, or `{ filename, content }`).
   - `notificationSettings.retrieve()`/`.update(params)` on a `withAccount()` client — your buyer
     email/SMS override for that sub-seller (`GET`/`PATCH /configurations/notifications/`). New

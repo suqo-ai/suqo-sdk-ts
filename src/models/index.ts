@@ -55,9 +55,10 @@ export type {
   SubSellerKycFields,
   RegisterSubSellerParams,
   ResubmitSubSellerKycParams,
-  SubSellerConsentRequest,
+  SubSellerConsent,
   SubSellerRegistration,
   UploadFile,
+  VerifySubSellerConsentParams,
 } from "./SubSeller.js";
 export type { NotificationSettings, UpdateNotificationSettingsParams } from "./NotificationSettings.js";
 export type { MessageResponse } from "./MessageResponse.js";
