@@ -7,62 +7,6 @@ adheres to [Semantic Versioning](https://semver.org/) per [`specs/versioning.md`
 
 ## [Unreleased]
 
-Additive only, so a minor: no type was removed or narrowed. Syncs the `/api/v1` changes since
-2026-11-25 (API v1.6.3), sub-sellers included.
-
-### Added
-
-- Sub-sellers — act for other businesses. See [`docs/user/sub-sellers.md`](docs/user/sub-sellers.md).
-  - `suqo.withAccount(subSellerId)` returns a new client that sends the `Suqo-Account` header on
-    every call, so every resource runs as that business; `suqo.account` reads it back. Also a
-    constructor option, `account`. An empty id or one with whitespace throws `SuqoConfigError`.
-  - `suqo.subSellers`: `list()`/`autoPaging()`; `register(params)` creates the account and submits
-    its KYC as `multipart/form-data`, resolving `{ result: "created", subSeller }`, or
-    `{ result: "consent_requested", consentId }` when the email is already on SUQO;
-    `requestConsent(email)` and `verifyConsent(consentId, { code })` add a business already on SUQO;
-    `resubmitKyc(subSellerId, params)` resends KYC after a rejection. These manage your own
-    sub-sellers, so on a `withAccount()` client they throw `SuqoConfigError` before any request.
-    The writes are rate-limited and never retried.
-  - New types: `SubSeller`, `SubSellerKyc`, `SubSellerKycFields`, `RegisterSubSellerParams`,
-    `ResubmitSubSellerKycParams`, `SubSellerConsent`, `SubSellerRegistration`, `VerifySubSellerConsentParams`,
-    `UploadFile` (a `File`, or `{ filename, content }`).
-  - `notificationSettings.retrieve()`/`.update(params)` on a `withAccount()` client — your buyer
-    email/SMS override for that sub-seller (`GET`/`PATCH /configurations/notifications/`). New
-    `NotificationSettings` and `UpdateNotificationSettingsParams` types. Without an account both
-    throw `SuqoConfigError`.
-  - The HTTP layer can now send a `multipart/form-data` body (it leaves `Content-Type` to `fetch` so
-    the boundary is kept).
-- `webhooks.testDelivery(id)` now resolves `{ deliveryId }` (new `WebhookTestDelivery` type) instead
-  of `void`: the id the test is sent with, i.e. the `X-SUQO-Delivery-Id` header and `delivery_id`
-  body field your endpoint receives, so you can match the call to the request that arrives.
-  `null` if the API sends none. Code that ignored the old `void` result is unaffected.
-- `ByopCredentials` for `esewa` takes an optional `intentMerchantSecret` (sent as
-  `intent_merchant_secret`), your eSewa Intent access key. It turns on eSewa mobile payments for
-  that method; without it, mobile buyers get the web form.
-
-### Docs
-
-- New user guide [`docs/user/sub-sellers.md`](docs/user/sub-sellers.md) and a Sub-sellers section in
-  the README. `rate-limiting.md` lists the sub-seller writes and `webhooks.testDelivery()`.
-- Every new method has a runnable example: new `examples/sub-sellers.ts` and
-  `examples/register-sub-seller.ts`; `examples/byop.ts` can save eSewa credentials (with
-  `intentMerchantSecret`); `examples/verify-webhook.ts` can queue a `testDelivery()`. Writes run
-  only behind env vars, listed in `examples/README.md` under *Opt-in writes*. The user guides for
-  sub-sellers, BYOP and webhooks link their examples.
-
-### Deprecated
-
-- `ByopCredentials` with `paymentType: "esewa_intent"`. The API retired that method type
-  (2026-11-26): eSewa mobile payments now run on `esewa`, and saving credentials for an
-  `esewa_intent` method is refused with a `ValidationError`. The variant stays in the type until the
-  next major. `PaymentType` still includes `"esewa_intent"` so older payment-method rows decode.
-
-### Not yet exposed
-
-- `GET /products/{id}/`. It returns the dashboard's product shape (`id`, flat VAT fields, `user`,
-  `plan[].billing_cycles`), not the list's (`product_id`, `vat`, `plan[].billing_periods`), so
-  `Product` can't decode it. Held until the API settles which shape it returns.
-
 ## [2.2.1] - 2026-11-25
 
 ### Fixed
