@@ -4,7 +4,7 @@
   "include-component-in-tag": false,
   "include-v-in-tag": true,
   "pull-request-title-pattern": "chore: release ${version}",
-  "pull-request-footer": "**Before merging:** add this version's row (as `Shipped`) to the version table in `specs/versioning.md` on this branch. release-please does not update it.",
+  "pull-request-footer": "The `version-row` job adds this version's row to the table in `specs/versioning.md` on this branch. Edit its Change Type before merging if it needs more words.",
   "changelog-sections": [
     { "type": "feat", "section": "Added" },
     { "type": "fix", "section": "Fixed" },

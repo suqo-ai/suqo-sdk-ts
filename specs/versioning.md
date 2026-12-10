@@ -93,8 +93,9 @@ Releases are cut by [release-please](https://github.com/googleapis/release-pleas
    `docs:`, `chore:`, `ci:`, `test:` and `refactor:` don't trigger a release on their own.
 2. release-please keeps one open `chore: release X.Y.Z` PR up to date. It bumps `package.json`,
    `package-lock.json` and `VERSION` in `src/index.ts`, and writes the `CHANGELOG.md` entry.
-   Before merging it, add this table's row for the new version (as `Shipped`) and edit the
-   changelog entry if the commit titles need more context.
+   The same workflow then adds this table's row for the new version (as `Shipped`) to that PR
+   (`scripts/add-version-row.mjs`). Before merging, edit the row's Change Type and the changelog
+   entry if the commit titles need more context.
 3. Merging the release PR creates the `vX.Y.Z` tag and GitHub Release, then the same workflow
    runs every check and stages the package on npm.
 4. A maintainer approves the staged version with 2FA (`npm stage approve <stage-id>`). Nothing

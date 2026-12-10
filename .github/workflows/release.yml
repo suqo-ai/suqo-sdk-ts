@@ -8,6 +8,7 @@ name: Release
 #      merged since the last release and keeps one open "chore: release X.Y.Z" PR up to date
 #      (version bump in package.json, package-lock.json and src/index.ts's VERSION, plus the
 #      CHANGELOG.md entry). Config: release-please-config.json / .release-please-manifest.json.
+#      The `version-row` job then adds the version's row to specs/versioning.md on that PR.
 #   2. Merging that PR is itself a push to main: release-please then creates the vX.Y.Z tag and
 #      GitHub Release, and reports release_created=true.
 #   3. The `publish` job runs in this same workflow run, checks out that tag, runs every check and
@@ -66,12 +67,37 @@ jobs:
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
+      pr: ${{ steps.release.outputs.pr }}
     steps:
       - id: release
         uses: googleapis/release-please-action@v5
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  version-row:
+    # release-please doesn't touch the version table in specs/versioning.md, so add the new
+    # version's row to its release PR branch here. Runs after every release-please run that
+    # opened or updated the PR; release-please rewrites the branch on each push to main, and the
+    # script is idempotent, so the row is always put back.
+    needs: release-please
+    if: needs.release-please.outputs.pr != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the row to the release PR branch
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+
+      - name: Add the version row
+        run: |
+          node scripts/add-version-row.mjs
+          if git diff --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "docs: add version row to specs/versioning.md"
+          git push
 
   publish:
     needs: release-please
