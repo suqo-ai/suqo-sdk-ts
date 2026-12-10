@@ -350,7 +350,8 @@ The helper MUST:
 
 Event payloads (`checkout.succeeded`, `checkout.failed`,
 `subscription.status_changed`, and the `api_key.*` events — `api_key.created`,
-`api_key.deleted`, `api_key.expiring_soon`, `api_key.expired`) are documented
+`api_key.deleted`, `api_key.expiring_soon`, `api_key.expired` — and
+`kyc.status_changed`) are documented
 as types. `amount` is a **decimal
 string** — never parse to float. Note the test-delivery body differs (fields
 under `data`); the helper verifies signatures for it but callers should not use

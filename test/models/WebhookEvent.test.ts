@@ -4,6 +4,7 @@ import type {
   ApiKeyDeletedEvent,
   CheckoutFailedEvent,
   CheckoutSucceededEvent,
+  KycStatusChangedEvent,
   SubscriptionStatusChangedEvent,
   WebhookEvent,
 } from "../../src/index.js";
@@ -106,12 +107,22 @@ const apiKeyDeleted: ApiKeyDeletedEvent = {
   deleted_at: "2026-11-19T04:20:40.000798+00:00",
 };
 
+// Swagger's KycWebhookPayload example (prod, 2026-12-10); no captured delivery yet.
+const kycRejected: KycStatusChangedEvent = {
+  event: "kyc.status_changed",
+  account_id: "usr_rQC7trV189GtEWEE",
+  previous_status: "KYC_VERIFICATION_PENDING",
+  current_status: "KYC_RE_VERIFICATION",
+  rejection_reason: "The registration document is unreadable.",
+  changed_at: "2026-12-02T08:00:00+00:00",
+};
+
 // The pre-fix shape (`items` with no `line_items`) must no longer type-check.
 // @ts-expect-error — `items` is not the wire key; `line_items` is required.
 const oldShape: CheckoutSucceededEvent = { event: "checkout.succeeded", session_id: "cks_1", amount: "1.00", status: "succeeded", items: [{ pbp_id: "pbp_1" }] };
 
 describe("WebhookEvent types match the backend's captured deliveries", () => {
-  const all: WebhookEvent[] = [catalogueSucceeded, renewalSucceeded, inlineFailed, statusChanged, apiKeyCreated, apiKeyDeleted];
+  const all: WebhookEvent[] = [catalogueSucceeded, renewalSucceeded, inlineFailed, statusChanged, apiKeyCreated, apiKeyDeleted, kycRejected];
 
   it("every sample narrows on `event`", () => {
     expect(all.map((e) => e.event)).toEqual([
@@ -121,6 +132,7 @@ describe("WebhookEvent types match the backend's captured deliveries", () => {
       "subscription.status_changed",
       "api_key.created",
       "api_key.deleted",
+      "kyc.status_changed",
     ]);
     expect(oldShape.event).toBe("checkout.succeeded");
   });

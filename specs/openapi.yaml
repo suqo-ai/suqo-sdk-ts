@@ -1882,6 +1882,7 @@ components:
         - api_key.deleted
         - api_key.expiring_soon
         - api_key.expired
+        - kyc.status_changed
 
     Webhook:
       type: object

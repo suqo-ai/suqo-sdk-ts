@@ -1,10 +1,11 @@
 import type { SubscriptionStatus } from "./Subscription.js";
-import type { IntervalType, VatType } from "./wireEnums.js";
+import type { IntervalType, KycStatus, VatType } from "./wireEnums.js";
 
 /**
  * The confirmed webhook event payload shapes, re-checked on 2026-11-19 against delivery samples
  * captured and shared by the backend team for every event (checkout, renewal, status change and
- * all four `api_key.*` events).
+ * all four `api_key.*` events). `kyc.status_changed` is typed from Swagger's `KycWebhookPayload`
+ * (prod, 2026-12-10); no captured delivery yet.
  *
  * Deliberately **snake_case**, unlike every other model in this SDK — `webhooks.verify()`
  * (Ticket 5) only checks the signature and returns a `boolean`; it never parses the body itself
@@ -132,6 +133,22 @@ export interface ApiKeyExpiringSoonEvent extends ApiKeyWebhookEventBase {
 }
 
 /**
+ * The KYC of your own account, or of a sub-seller you act for, was submitted, approved or rejected.
+ * Use `account_id` to tell which business it is (`SubSeller.id`, or your own account's id).
+ */
+export interface KycStatusChangedEvent {
+  event: "kyc.status_changed";
+  /** The business whose KYC changed: a sub-seller's `id` (`usr_…`), or your own account's id. */
+  account_id: string;
+  previous_status: KycStatus;
+  current_status: KycStatus;
+  /** Why the KYC was rejected, as plain text. Set only while `current_status` is `KYC_RE_VERIFICATION`; otherwise `null`. */
+  rejection_reason: string | null;
+  /** ISO 8601 timestamp. */
+  changed_at: string;
+}
+
+/**
  * Any confirmed webhook event. Not exhaustive of everything SUQO might ever send — narrow on
  * `event` before trusting the rest of the shape, the same way you'd handle any tagged union from
  * an external source.
@@ -143,7 +160,8 @@ export type WebhookEvent =
   | ApiKeyCreatedEvent
   | ApiKeyDeletedEvent
   | ApiKeyExpiredEvent
-  | ApiKeyExpiringSoonEvent;
+  | ApiKeyExpiringSoonEvent
+  | KycStatusChangedEvent;
 
 /**
  * Every event name the SDK currently knows the shape of — derived from {@link WebhookEvent}, not
@@ -153,3 +171,4 @@ export type WebhookEvent =
 export type WebhookEventType = WebhookEvent["event"];
 // → "checkout.succeeded" | "checkout.failed" | "subscription.status_changed"
 //   | "api_key.created" | "api_key.deleted" | "api_key.expired" | "api_key.expiring_soon"
+//   | "kyc.status_changed"

@@ -70,6 +70,7 @@ export type {
   ApiKeyDeletedEvent,
   ApiKeyExpiredEvent,
   ApiKeyExpiringSoonEvent,
+  KycStatusChangedEvent,
   WebhookEvent,
   WebhookEventType,
 } from "./WebhookEvent.js";

@@ -105,6 +105,7 @@ export {
   type ApiKeyDeletedEvent,
   type ApiKeyExpiredEvent,
   type ApiKeyExpiringSoonEvent,
+  type KycStatusChangedEvent,
   type WebhookEvent,
   type WebhookEventType,
 } from "./models/index.js";

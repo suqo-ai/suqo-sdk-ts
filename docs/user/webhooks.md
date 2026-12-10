@@ -65,6 +65,7 @@ The event shapes:
 | `subscription.status_changed` | `subscription_id`, `previous_status`, `current_status`, `changed_at` |
 | `api_key.created` / `api_key.expired` / `api_key.expiring_soon` | `api_key_id`, `name`, `masked_key`, `expires_at` (`null` if the key never expires), `created_at` |
 | `api_key.deleted` | The same, plus `deleted_at` |
+| `kyc.status_changed` | `account_id`, `previous_status`, `current_status`, `rejection_reason` (`null` unless rejected), `changed_at`. See [sub-sellers](sub-sellers.md#kyc). |
 
 ### Checkout events — changed in 2.0.0
 

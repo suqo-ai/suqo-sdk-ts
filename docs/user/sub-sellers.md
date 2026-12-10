@@ -91,6 +91,18 @@ const shop = suqo.withAccount(subSeller.id);
 - `KYC_RE_VERIFICATION`: rejected. `kyc.rejectionReason` says why, in plain text.
 - `KYC_INCOMPLETE`: details are missing.
 
+To hear about a change instead of polling `list()`, register a webhook for `kyc.status_changed`. It fires each time the KYC of your account or of a sub-seller you act for is submitted, approved or rejected. `account_id` says which business it is:
+
+```ts
+await suqo.webhooks.create({ event: "kyc.status_changed", endpointUrl: "https://example.com/suqo/webhooks" });
+
+// In your handler, after webhooks.verify():
+const event = JSON.parse(rawBody) as WebhookEvent;
+if (event.event === "kyc.status_changed" && event.current_status === "KYC_RE_VERIFICATION") {
+  // event.account_id is the sub-seller's id; event.rejection_reason says why
+}
+```
+
 To resubmit after a rejection:
 
 ```ts
