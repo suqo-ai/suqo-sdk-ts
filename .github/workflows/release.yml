@@ -74,7 +74,8 @@ jobs:
       pr: ${{ steps.release.outputs.pr }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@v5
+        # Pinned to a commit (v5.0.2): this third-party action runs with a write token. Bump deliberately.
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -137,7 +138,9 @@ jobs:
 
       # Trusted publishing needs npm CLI >= 11.5.1; Node 22's bundled npm can lag behind that on an
       # older runner image.
-      - run: npm install -g npm@latest
+      # Pinned, not @latest (same version as suqo-react): this job holds the npm OIDC id-token. Bump
+      # deliberately; it must stay >= 11.5.1 and have `npm stage`.
+      - run: npm install -g npm@12.2.0
 
       - run: npm ci
 
