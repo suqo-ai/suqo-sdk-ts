@@ -5,7 +5,9 @@ All notable changes to `@suqo/sdk` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/) per [`specs/versioning.md`](specs/versioning.md).
 
-## [Unreleased]
+From 2.2.2 on, release-please writes each entry from the Conventional Commit messages merged
+since the last release (`feat:` → Added, `fix:` → Fixed, `feat!:` → a major). Edit the entry in
+the release PR before merging it if it needs more context than the commit titles give.
 
 ## [2.2.1] - 2026-11-25
 
@@ -244,7 +246,6 @@ changes noted under each item.
   retried `5xx` carrying the header (e.g. a `503` during a maintenance window) was previously
   retried on computed backoff instead of the server's requested wait.
 
-[Unreleased]: https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.2.1...HEAD
 [2.2.1]: https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.0.0...v2.1.0
