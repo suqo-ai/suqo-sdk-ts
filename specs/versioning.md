@@ -53,7 +53,7 @@ is what tells the two apart; don't mistake an `Example` row for release history.
 | `2.0.0`              | `v1`                  | **API wire-breaking change within `/api/v1/`** (checkout webhook payload, customer create body); checkout sessions, renew, webhook management | Shipped                                          |
 | `2.1.0`              | `v1`                  | Added `CheckoutLineItem.subscriptionId`; non-JSON error bodies kept in `rawBody` (additive)                                                   | Shipped                                          |
 | `2.2.0`              | `v1`                  | Added `byop`, `payouts` and `bankAccounts` resources (additive)                                                                               | Shipped                                          |
-| `2.2.1`              | `v1`                  | Fixed: BYOP model types exported from the package root (patch)                                                                                | Pending release — swap to Shipped once published |
+| `2.2.1`              | `v1`                  | Fixed: BYOP model types exported from the package root (patch)                                                                                | Shipped                                          |
 | `X.0.0`              | `v2`                  | Rewrote SDK to support new **v2 API breaking changes**                                                                                        | Example — illustrative only                      |
 | `Y.0.0`              | `v2`                  | No API change; refactored SDK methods to use Promises (**SDK-only breaking change**)                                                          | Example — illustrative only                      |
 
@@ -84,6 +84,28 @@ is visible rather than silent.
   Shipped 2026-09-24; its row in the table above replaced the lead's illustrative `1.1.0` row.
 
 ## Release process
+
+Releases are cut by [release-please](https://github.com/googleapis/release-please)
+(`.github/workflows/release.yml`, config in `release-please-config.json`):
+
+1. Merge PRs to `main` with Conventional Commit titles (squash merge, so the PR title is the
+   commit). `fix:` → patch, `feat:` → minor, `feat!:` or a `BREAKING CHANGE:` footer → major.
+   `docs:`, `chore:`, `ci:`, `test:` and `refactor:` don't trigger a release on their own.
+2. release-please keeps one open `chore: release X.Y.Z` PR up to date. It bumps `package.json`,
+   `package-lock.json` and `VERSION` in `src/index.ts`, and writes the `CHANGELOG.md` entry.
+   The same workflow then adds this table's row for the new version (as `Shipped`) to that PR
+   (`scripts/add-version-row.mjs`). Before merging, edit the row's Change Type and the changelog
+   entry if the commit titles need more context.
+3. Merging the release PR creates the `vX.Y.Z` tag and GitHub Release, then the same workflow
+   runs every check and stages the package on npm.
+4. A maintainer approves the staged version with 2FA (`npm stage approve <stage-id>`). Nothing
+   reaches users before this step.
+
+Pushing a `vX.Y.Z` tag by hand still works as a fallback and runs the same checks and staging.
+The tagged commit must set the version in `package.json`, `.release-please-manifest.json` and
+`VERSION` in `src/index.ts`, and add the `CHANGELOG.md` entry and this table's row. The
+publish job refuses a tag that doesn't match the manifest, because release-please would otherwise
+propose the same version again.
 
 - Every release ships a `CHANGELOG.md` entry (Keep a Changelog format) that names the triggering
   change and links to the row added here.
