@@ -107,14 +107,15 @@ const apiKeyDeleted: ApiKeyDeletedEvent = {
   deleted_at: "2026-11-19T04:20:40.000798+00:00",
 };
 
-// Swagger's KycWebhookPayload example (prod, 2026-12-10); no captured delivery yet.
+// Captured on dev on 2026-12-10 (a sub-seller's KYC rejected in the admin), copied key for key.
 const kycRejected: KycStatusChangedEvent = {
   event: "kyc.status_changed",
-  account_id: "usr_rQC7trV189GtEWEE",
-  previous_status: "KYC_VERIFICATION_PENDING",
+  account_id: "usr_gQV4xD8CBrj8Aj8x",
+  previous_status: "KYC_VERIFIED",
   current_status: "KYC_RE_VERIFICATION",
-  rejection_reason: "The registration document is unreadable.",
-  changed_at: "2026-12-02T08:00:00+00:00",
+  rejection_reason: "wrong data kyc",
+  changed_at: "2026-12-10T06:36:00.057408+00:00",
+  delivery_id: "5ae9262d-b157-46c2-a243-281e2e7d8e27",
 };
 
 // The pre-fix shape (`items` with no `line_items`) must no longer type-check.

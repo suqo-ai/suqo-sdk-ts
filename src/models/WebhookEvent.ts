@@ -4,8 +4,8 @@ import type { IntervalType, KycStatus, VatType } from "./wireEnums.js";
 /**
  * The confirmed webhook event payload shapes, re-checked on 2026-11-19 against delivery samples
  * captured and shared by the backend team for every event (checkout, renewal, status change and
- * all four `api_key.*` events). `kyc.status_changed` is typed from Swagger's `KycWebhookPayload`
- * (prod, 2026-12-10); no captured delivery yet.
+ * all four `api_key.*` events). `kyc.status_changed` was checked against a delivery captured on dev
+ * on 2026-12-10.
  *
  * Deliberately **snake_case**, unlike every other model in this SDK — `webhooks.verify()`
  * (Ticket 5) only checks the signature and returns a `boolean`; it never parses the body itself
@@ -146,6 +146,8 @@ export interface KycStatusChangedEvent {
   rejection_reason: string | null;
   /** ISO 8601 timestamp. */
   changed_at: string;
+  /** The id this delivery was sent with, also in the `X-SUQO-Delivery-Id` header. Not in Swagger's payload. */
+  delivery_id: string;
 }
 
 /**
