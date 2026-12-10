@@ -17,6 +17,7 @@ the release PR before merging it if it needs more context than the commit titles
 * add notificationSettings.retrieve() and update() for a sub-seller ([489f3a1](https://github.com/suqo-ai/suqo-sdk-ts/commit/489f3a19546d0f845dfb43f98bc613d27aed0376))
 * add sub-sellers (subSellers.list, register, requestConsent, verifyConsent, resubmitKyc) and withAccount() to act as one ([489f3a1](https://github.com/suqo-ai/suqo-sdk-ts/commit/489f3a19546d0f845dfb43f98bc613d27aed0376))
 * eSewa BYOP credentials take an optional intentMerchantSecret; the esewa_intent variant is deprecated ([489f3a1](https://github.com/suqo-ai/suqo-sdk-ts/commit/489f3a19546d0f845dfb43f98bc613d27aed0376))
+* type the kyc.status_changed webhook event (KycStatusChangedEvent), sent when your or a sub-seller's KYC is submitted, approved or rejected ([489f3a1](https://github.com/suqo-ai/suqo-sdk-ts/commit/489f3a19546d0f845dfb43f98bc613d27aed0376))
 * webhooks.testDelivery() resolves the delivery's deliveryId ([489f3a1](https://github.com/suqo-ai/suqo-sdk-ts/commit/489f3a19546d0f845dfb43f98bc613d27aed0376))
 
 ## [2.2.1] - 2026-11-25
