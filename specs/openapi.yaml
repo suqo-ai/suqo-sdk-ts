@@ -1225,7 +1225,7 @@ paths:
         required: true
         content:
           multipart/form-data:
-            schema: { $ref: '#/components/schemas/SubSellerKycRequest' }
+            schema: { $ref: '#/components/schemas/ResubmitSubSellerKycRequest' }
       responses:
         '200':
           description: The sub-seller, KYC pending again.
@@ -2179,7 +2179,7 @@ components:
         consent_id: { type: string, description: "`con_…`" }
         detail: { type: string }
 
-    SubSellerKycRequest:
+    ResubmitSubSellerKycRequest:
       type: object
       description: Any of the KYC fields, at least one.
       properties:

@@ -1213,7 +1213,7 @@ export interface components {
             detail: string;
         };
         /** @description Any of the KYC fields, at least one. */
-        SubSellerKycRequest: {
+        ResubmitSubSellerKycRequest: {
             /**
              * Format: binary
              * @description Optional image, at most 20 MB.
@@ -2682,7 +2682,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["SubSellerKycRequest"];
+                "multipart/form-data": components["schemas"]["ResubmitSubSellerKycRequest"];
             };
         };
         responses: {
