@@ -102,6 +102,10 @@ Releases are cut by [release-please](https://github.com/googleapis/release-pleas
    reaches users before this step.
 
 Pushing a `vX.Y.Z` tag by hand still works as a fallback and runs the same checks and staging.
+The tagged commit must set the version in `package.json`, `.release-please-manifest.json` and
+`VERSION` in `src/index.ts`, and add the `CHANGELOG.md` entry and this table's row. The
+publish job refuses a tag that doesn't match the manifest, because release-please would otherwise
+propose the same version again.
 
 - Every release ships a `CHANGELOG.md` entry (Keep a Changelog format) that names the triggering
   change and links to the row added here.

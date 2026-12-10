@@ -22,7 +22,9 @@ name: Release
 # Publisher is registered against.
 #
 # Fallback: pushing a vX.Y.Z tag by hand still works. It skips release-please and runs `publish`
-# directly against the tag, exactly as before release-please was added.
+# directly against the tag, exactly as before release-please was added. The tagged commit must
+# bump .release-please-manifest.json to the same version as package.json (checked below), or
+# release-please won't know the release happened and will propose that version again.
 #
 # Auth: npm Trusted Publishing (OIDC), no token. 1.0.0 shipped 2026-09-11 via a static NPM_TOKEN;
 # every release since 1.1.0 has gone through this OIDC path, so that secret is no longer used by
@@ -52,8 +54,10 @@ permissions:
   contents: read
 
 concurrency:
-  # One release run at a time; never cancel one mid-publish.
-  group: release
+  # One release run at a time; never cancel one mid-publish. Tag pushes get their own group:
+  # GitHub keeps only one pending run per group, so a push to main queued behind a hand-pushed
+  # tag would otherwise replace (cancel) the tag's pending run and that version would never stage.
+  group: release-${{ github.ref_type }}
   cancel-in-progress: false
 
 jobs:
@@ -158,14 +162,20 @@ jobs:
       - name: Codegen drift check
         run: npm run codegen:check
 
-      - name: Verify tag matches package.json version
+      - name: Verify tag matches package.json and the release-please manifest
         # A tag of v1.2.3 must publish exactly package.json's "1.2.3" — catches a hand-pushed tag
-        # on a commit whose version wasn't bumped (release-please always bumps both together).
+        # on a commit whose version wasn't bumped (release-please always bumps both together). The
+        # manifest must match too, or release-please would propose this version again later.
         run: |
           TAG_VERSION="${RELEASE_TAG#v}"
           PKG_VERSION="$(node -p "require('./package.json').version")"
+          MANIFEST_VERSION="$(node -p "require('./.release-please-manifest.json')['.']")"
           if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
             echo "::error::Tag $RELEASE_TAG (version $TAG_VERSION) does not match package.json version $PKG_VERSION"
+            exit 1
+          fi
+          if [ "$TAG_VERSION" != "$MANIFEST_VERSION" ]; then
+            echo "::error::Tag $RELEASE_TAG does not match .release-please-manifest.json version $MANIFEST_VERSION"
             exit 1
           fi
 

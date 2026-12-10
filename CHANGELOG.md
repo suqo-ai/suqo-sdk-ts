@@ -246,7 +246,6 @@ changes noted under each item.
   retried `5xx` carrying the header (e.g. a `503` during a maintenance window) was previously
   retried on computed backoff instead of the server's requested wait.
 
-[Unreleased]: https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.2.1...HEAD
 [2.2.1]: https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.0.0...v2.1.0

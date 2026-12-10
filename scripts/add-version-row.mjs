@@ -57,14 +57,19 @@ if (start !== -1) {
   for (const l of changelog.slice(start + 1)) {
     if (l.startsWith("## ")) break;
     const m = /^### (.+)$/.exec(l);
-    if (m) sections.push(m[1].trim());
+    // release-please titles the breaking-changes section "⚠ BREAKING CHANGES".
+    if (m) sections.push(/BREAKING/i.test(m[1]) ? "**Breaking**" : m[1].trim());
   }
 }
 const changeType = `${sections.length ? sections.join(", ") : "See CHANGELOG.md"} (${bump})`;
 
+// A major bump may or may not move to a new API version (SDK-only breaking changes stay on the
+// same one), so flag the copied API version for a human to check in the release PR.
+const api = bump === "major" ? `${prevApi} (check)` : prevApi;
+
 // Pad each cell to the column widths of the separator row so the table stays aligned.
 const widths = cells(lines[header + 1]).map((c) => c.length);
-const row = [`\`${version}\``, prevApi, changeType, "Shipped"]
+const row = [`\`${version}\``, api, changeType, "Shipped"]
   .map((c, i) => c.padEnd(widths[i] ?? 0))
   .join(" | ");
 lines.splice(prevIndex + 1, 0, `| ${row} |`);
