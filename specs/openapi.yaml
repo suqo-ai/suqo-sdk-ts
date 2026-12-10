@@ -69,6 +69,14 @@ tags:
       Add, verify (emailed code), edit and delete the bank account payouts go to.
   - name: Byop
     description: Bring your own payment — list payment methods, set your own gateway credentials and fee.
+  - name: SubSellers
+    description: >
+      Register the businesses your account acts for, or ask an existing SUQO business for consent,
+      and resubmit their KYC. Send a sub-seller's `id` as the `Suqo-Account` header to run any
+      other call as that business. These routes refuse the header themselves.
+  - name: NotificationSettings
+    description: >
+      Your buyer email/SMS override for the sub-seller selected by `Suqo-Account`.
 
 paths:
   /api/v1/products/:
@@ -576,8 +584,8 @@ paths:
           description: Queued.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/DetailError' }
-              example: { detail: "Test webhook enqueued." }
+              schema: { $ref: '#/components/schemas/WebhookTestDelivery' }
+              example: { detail: "Test webhook enqueued.", delivery_id: "8f14e45f-ceea-4e7a-9b1d-2c3a4b5c6d7e" }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/PermissionDenied' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1079,6 +1087,221 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
 
+  /api/v1/sub-sellers/:
+    get:
+      operationId: listSubSellers
+      tags: [SubSellers]
+      summary: List sub-sellers
+      description: >
+        Paginated sub-seller accounts owned by your account, newest first, 20
+        per page by default and 100 at most. Deactivated ones are left out.
+        Refused with the `Suqo-Account` header. Swagger operationId
+        `sub-sellers_list`.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Paginated list of sub-sellers.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginationEnvelope'
+                  - type: object
+                    properties:
+                      results:
+                        type: array
+                        items: { $ref: '#/components/schemas/SubSeller' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SubSellerForbidden' }
+
+  /api/v1/sub-sellers/registration/:
+    post:
+      operationId: registerSubSeller
+      tags: [SubSellers]
+      summary: Register a sub-seller, or ask an existing business for consent
+      description: >
+        Creates a sub-seller under your account and submits its KYC in one
+        `multipart/form-data` call; it starts at `KYC_VERIFICATION_PENDING`
+        (`KYC_INCOMPLETE` if the tax document is left out) and the business is
+        emailed an invitation to set a password. If `email` already belongs to
+        a SUQO account, nothing is created and only `email` is needed: the
+        answer is 202 with a `consent_id` for `verifySubSellerConsent`, the same
+        whether or not a code went out. Refused with the `Suqo-Account` header.
+        Rate-limited per account (10 an hour by default, shared with
+        `resubmitSubSellerKyc`). Swagger operationId
+        `sub-sellers_registration_create`.
+
+        NOTE (write op): not auto-retried by the SDK.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/RegisterSubSellerRequest' }
+      responses:
+        '201':
+          description: The new sub-seller.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubSeller' }
+        '202':
+          description: The email already holds an account; consent was requested.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubSellerConsent' }
+        '400':
+          description: A field was rejected, or you already act for that account.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldError' }
+              example: { email: ["You already act for this account."] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SubSellerForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/sub-sellers/consent/{consent_id}/verify/:
+    post:
+      operationId: verifySubSellerConsent
+      tags: [SubSellers]
+      summary: Verify the consent code and add the business
+      description: >
+        Sends the code the business gave you after a 202 from
+        `registerSubSeller`. A request allows 5 wrong tries and 10 minutes;
+        every failure (wrong, expired or reused code, unknown `consent_id`) is
+        the same field-keyed 400 on `code`. Refused with the `Suqo-Account`
+        header. Rate-limited per account. Swagger operationId
+        `sub-sellers_consent_verify_create`.
+
+        NOTE (write op): not auto-retried by the SDK.
+      parameters:
+        - name: consent_id
+          in: path
+          required: true
+          schema: { type: string }
+          description: The `con_…` id from the 202.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifySubSellerConsentRequest' }
+      responses:
+        '200':
+          description: The business, now a sub-seller you act for.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubSeller' }
+        '400':
+          description: The code is wrong or expired.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldError' }
+              example: { code: ["Invalid or expired verification code."] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SubSellerForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/sub-sellers/{public_id}/kyc/:
+    patch:
+      operationId: resubmitSubSellerKyc
+      tags: [SubSellers]
+      summary: Resubmit a sub-seller's KYC
+      description: >
+        Sends the KYC again, as `multipart/form-data`, for a sub-seller you act
+        for. Only while its KYC is `KYC_RE_VERIFICATION` or `KYC_INCOMPLETE`;
+        it then moves to `KYC_VERIFICATION_PENDING` for every parent. Send at
+        least one field. Refused with the `Suqo-Account` header. Rate-limited,
+        sharing the registration limit. Swagger operationId
+        `sub-sellers_kyc_partial_update`.
+
+        NOTE (write op): not auto-retried by the SDK.
+      parameters:
+        - name: public_id
+          in: path
+          required: true
+          schema: { type: string }
+          description: The sub-seller's `usr_…` id.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ResubmitSubSellerKycRequest' }
+      responses:
+        '200':
+          description: The sub-seller, KYC pending again.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubSeller' }
+        '400':
+          description: A field was rejected, the body was empty, or the KYC is under review or verified.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldError' }
+              example:
+                non_field_errors: ["Your KYC is under review and can't be changed until it is reviewed."]
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SubSellerForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/configurations/notifications/:
+    parameters:
+      - $ref: '#/components/parameters/SuqoAccount'
+    get:
+      operationId: retrieveNotificationSettings
+      tags: [NotificationSettings]
+      summary: Retrieve notification settings
+      description: >
+        Your buyer email/SMS override for the sub-seller selected by
+        `Suqo-Account`; both on until turned off. Governs only your own sales
+        of that business. Without the header: 400. Swagger operationId
+        `configurations_notifications_read`.
+      responses:
+        '200':
+          description: The current switches.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationSettings' }
+        '400':
+          description: No `Suqo-Account` header.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageList' }
+              example: ["Send Suqo-Account to manage a sub-seller."]
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      operationId: updateNotificationSettings
+      tags: [NotificationSettings]
+      summary: Update notification settings
+      description: >
+        Changes either switch, or both, for the sub-seller selected by
+        `Suqo-Account`. Without the header: 400. Swagger operationId
+        `configurations_notifications_partial_update`.
+
+        NOTE (write op): not auto-retried by the SDK.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateNotificationSettingsRequest' }
+      responses:
+        '200':
+          description: The full settings after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationSettings' }
+        '400':
+          description: No `Suqo-Account` header, or an invalid field.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/MessageList'
+                  - $ref: '#/components/schemas/FieldError'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
 components:
   securitySchemes:
     bearerApiKey:
@@ -1090,6 +1313,14 @@ components:
         `su_key_` = live. (Prefix→environment is an SDK convention; see SDK spec.)
 
   parameters:
+    SuqoAccount:
+      name: Suqo-Account
+      in: header
+      required: true
+      schema: { type: string }
+      description: >
+        A sub-seller's `usr_…` id: runs the call as that business. Optional on
+        most routes; required here. The SDK sends it from a `withAccount()` client.
     Page:
       name: page
       in: query
@@ -1116,6 +1347,18 @@ components:
       description: The bank account's `id`.
 
   responses:
+    SubSellerForbidden:
+      description: >
+        Sent with a `Suqo-Account` header (sub-sellers are managed by the parent
+        account only): `detail` alone. Your own KYC not verified: `status_code`
+        and `message`, as on other endpoints.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/KycError'
+              - $ref: '#/components/schemas/DetailError'
+          example: { detail: "Not allowed with the Suqo-Account header." }
     Unauthorized:
       description: Missing / malformed / inactive key.
       content:
@@ -1639,6 +1882,7 @@ components:
         - api_key.deleted
         - api_key.expiring_soon
         - api_key.expired
+        - kyc.status_changed
 
     Webhook:
       type: object
@@ -1756,7 +2000,12 @@ components:
       properties:
         bank_name: { type: string }
         account_name: { type: string }
-        account_number: { type: string, minLength: 7, maxLength: 21 }
+        account_number:
+          type: string
+          minLength: 7
+          maxLength: 21
+          pattern: '^[A-Za-z0-9]+$'
+          description: Letters and digits only, no spaces or symbols. A string, so leading zeros are kept.
         branch: { type: string }
 
     UpdateBankAccountRequest:
@@ -1772,7 +2021,12 @@ components:
             API accepts.
         bank_name: { type: string }
         account_name: { type: string }
-        account_number: { type: string, minLength: 7, maxLength: 21 }
+        account_number:
+          type: string
+          minLength: 7
+          maxLength: 21
+          pattern: '^[A-Za-z0-9]+$'
+          description: Letters and digits only, no spaces or symbols. A string, so leading zeros are kept.
         branch: { type: string }
 
     BankAccountError:
@@ -1869,3 +2123,126 @@ components:
           enum: [KYC_INCOMPLETE, KYC_VERIFICATION_PENDING]
           description: The KYC status code.
         message: { type: string }
+
+    WebhookTestDelivery:
+      type: object
+      required: [detail]
+      properties:
+        detail: { type: string }
+        delivery_id:
+          type: string
+          description: >
+            The id the test is sent with: the `X-SUQO-Delivery-Id` header and
+            the `delivery_id` body field your endpoint receives.
+
+    KycStatus:
+      type: string
+      enum: [KYC_INCOMPLETE, KYC_VERIFICATION_PENDING, KYC_VERIFIED, KYC_RE_VERIFICATION]
+
+    TaxDocumentType:
+      type: string
+      enum: [pan, vat]
+
+    SubSeller:
+      type: object
+      required: [id, email, legal_business_name, kyc, created_at]
+      properties:
+        id: { type: string, description: "`usr_…` — send it as `Suqo-Account`." }
+        email: { type: string }
+        legal_business_name: { type: [string, 'null'] }
+        kyc: { $ref: '#/components/schemas/SubSellerKyc' }
+        created_at: { type: string, format: date-time }
+
+    SubSellerKyc:
+      type: object
+      required: [status, rejection_reason, resubmitted_at, verified_at]
+      properties:
+        status: { $ref: '#/components/schemas/KycStatus' }
+        rejection_reason:
+          type: [string, 'null']
+          description: Plain text, only while `status` is `KYC_RE_VERIFICATION`.
+        resubmitted_at: { type: [string, 'null'], format: date-time }
+        verified_at: { type: [string, 'null'], format: date-time }
+
+    VerifySubSellerConsentRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          maxLength: 10
+          description: The one-time code the business received by email.
+
+    SubSellerConsent:
+      type: object
+      required: [consent_id, detail]
+      properties:
+        consent_id: { type: string, description: "`con_…`" }
+        detail: { type: string }
+
+    ResubmitSubSellerKycRequest:
+      type: object
+      description: Any of the KYC fields, at least one.
+      properties:
+        business_logo:
+          type: string
+          format: binary
+          description: Optional image, at most 20 MB.
+        legal_business_name: { type: string }
+        contact_person_name: { type: string }
+        business_address: { type: string }
+        tax_document_type:
+          $ref: '#/components/schemas/TaxDocumentType'
+        number:
+          type: string
+          minLength: 9
+          description: The PAN or VAT number. Required when `tax_document_type` is sent.
+        registration_document:
+          type: string
+          format: binary
+          description: PDF, PNG, JPEG or WebP, at most 20 MB. The extension must match the content.
+
+    RegisterSubSellerRequest:
+      type: object
+      description: >
+        Only `email` is needed when it already belongs to a SUQO account (the
+        202 consent path); otherwise the fields marked required.
+        `tax_document_type` and `number` are optional (required in pairs); left
+        out, the KYC starts `KYC_INCOMPLETE`.
+      required: [email, legal_business_name, contact_person_name, business_address, registration_document]
+      properties:
+        email: { type: string, format: email }
+        phone:
+          type: string
+          description: Optional Nepali mobile number (10 digits starting 96, 97 or 98).
+        business_logo:
+          type: string
+          format: binary
+          description: Optional image, at most 20 MB.
+        legal_business_name: { type: string }
+        contact_person_name: { type: string }
+        business_address: { type: string }
+        tax_document_type:
+          $ref: '#/components/schemas/TaxDocumentType'
+        number:
+          type: string
+          minLength: 9
+          description: The PAN or VAT number. Required when `tax_document_type` is sent.
+        registration_document:
+          type: string
+          format: binary
+          description: PDF, PNG, JPEG or WebP, at most 20 MB. The extension must match the content.
+
+    NotificationSettings:
+      type: object
+      required: [buyer_email_notifications_enabled, buyer_sms_notifications_enabled]
+      properties:
+        buyer_email_notifications_enabled: { type: boolean }
+        buyer_sms_notifications_enabled: { type: boolean }
+
+    UpdateNotificationSettingsRequest:
+      type: object
+      description: Either switch, or both.
+      properties:
+        buyer_email_notifications_enabled: { type: boolean }
+        buyer_sms_notifications_enabled: { type: boolean }

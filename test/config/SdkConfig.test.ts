@@ -3,6 +3,25 @@ import { SuqoConfigError } from "../../src/errors/SuqoError.js";
 import { SdkConfig } from "../../src/config/SdkConfig.js";
 
 describe("SdkConfig", () => {
+  it("defaults account to null", () => {
+    expect(new SdkConfig({ apiKey: "su_test_key_abc123" }).account).toBeNull();
+  });
+
+  it("keeps a given account", () => {
+    expect(new SdkConfig({ apiKey: "su_test_key_abc123", account: "usr_Ab12" }).account).toBe(
+      "usr_Ab12",
+    );
+  });
+
+  it.each(["", " ", "usr_1 ", "usr_1\r\nX-Evil: 1"])(
+    "rejects account %j with SuqoConfigError",
+    (account) => {
+      expect(() => new SdkConfig({ apiKey: "su_test_key_abc123", account })).toThrow(
+        SuqoConfigError,
+      );
+    },
+  );
+
   it("resolves sandbox for a su_test_key_ key and never throws for a well-formed key", () => {
     const config = new SdkConfig({ apiKey: "su_test_key_abc123" });
     expect(config.environment).toBe("sandbox");

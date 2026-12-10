@@ -57,7 +57,10 @@ export interface HttpGetRequestOptions extends HttpRequestOptionsBase {
  */
 export interface HttpPostRequestOptions<TBody = unknown> extends HttpRequestOptionsBase {
   method: "POST";
-  /** JSON-serializable request body. Omit entirely for a bodyless write (e.g. `cancel`). */
+  /**
+   * JSON-serializable request body, or a `FormData` sent as `multipart/form-data` (sub-seller KYC
+   * uploads). Omit entirely for a bodyless write (e.g. `cancel`).
+   */
   body?: TBody;
 }
 
@@ -67,7 +70,7 @@ export interface HttpPostRequestOptions<TBody = unknown> extends HttpRequestOpti
  */
 export interface HttpPatchRequestOptions<TBody = unknown> extends HttpRequestOptionsBase {
   method: "PATCH";
-  /** JSON-serializable request body — only the fields being changed. */
+  /** JSON-serializable request body — only the fields being changed — or a multipart `FormData`. */
   body?: TBody;
 }
 
@@ -171,6 +174,11 @@ export class HttpClient {
   constructor(config: SdkConfig, options: HttpClientOptions = {}) {
     this.#config = config;
     this.#sleep = options.sleep ?? defaultSleep;
+  }
+
+  /** The sub-seller id sent as `Suqo-Account`, or `null` — for resources that need one or refuse one. */
+  get account(): string | null {
+    return this.#config.account;
   }
 
   /**
@@ -328,20 +336,26 @@ export class HttpClient {
     timeoutMs: number,
   ): Promise<Response> {
     const isWrite = options.method !== "GET";
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${this.#config.apiKey}`,
-    };
-    if (isWrite) {
-      // SDK-SPEC.md §4: sent on every write, regardless of whether this particular write carries
-      // a body (e.g. `cancel` has none).
-      headers["Content-Type"] = "application/json";
-    }
-
     // `body` only exists on the POST/PATCH/PUT branches of the HttpRequestOptions union — GET and
     // DELETE can't carry one even at the type level (found in review: a GET-with-body used to be
     // constructible, reach fetch, throw there, and get silently retried/masked as a generic
     // NetworkError). Checked per method rather than "is POST" so a PATCH/PUT body isn't dropped.
     const body = "body" in options ? options.body : undefined;
+    const isMultipart = body instanceof FormData;
+
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.#config.apiKey}`,
+    };
+    if (isWrite && !isMultipart) {
+      // SDK-SPEC.md §4: sent on every write, regardless of whether this particular write carries
+      // a body (e.g. `cancel` has none). A multipart body is the exception: `fetch` sets
+      // `multipart/form-data` with its boundary itself, and a hand-set type would drop the boundary.
+      headers["Content-Type"] = "application/json";
+    }
+    if (this.#config.account !== null) {
+      // Act as this sub-seller (`SuqoClient.withAccount()`); the API checks it belongs to the key.
+      headers["Suqo-Account"] = this.#config.account;
+    }
 
     const { signal, cleanup } = combineSignals([AbortSignal.timeout(timeoutMs), options.signal]);
     try {
@@ -349,7 +363,7 @@ export class HttpClient {
         method: options.method,
         headers,
         signal,
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        ...(body !== undefined ? { body: isMultipart ? body : JSON.stringify(body) } : {}),
         ...(this.#config.dispatcher !== undefined ? { dispatcher: this.#config.dispatcher } : {}),
       };
 

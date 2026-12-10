@@ -12,6 +12,18 @@ import type {
   ByopCredentials,
   UpdateByopFeeParams,
   ByopFee,
+  WebhookTestDelivery,
+  SubSeller,
+  SubSellerKyc,
+  SubSellerKycFields,
+  RegisterSubSellerParams,
+  ResubmitSubSellerKycParams,
+  SubSellerConsent,
+  SubSellerRegistration,
+  UploadFile,
+  VerifySubSellerConsentParams,
+  NotificationSettings,
+  UpdateNotificationSettingsParams,
 } from "../src/index.js";
 
 describe("public export surface", () => {
@@ -60,6 +72,28 @@ describe("public export surface", () => {
     expect(credentials.paymentType).toBe("khalti");
     expect(fee.processingFee).toBeNull();
     expect(shapes).toEqual([]);
+  });
+
+  it("exports WebhookTestDelivery from the package root", () => {
+    const delivery: WebhookTestDelivery = { deliveryId: null };
+    expect(delivery.deliveryId).toBeNull();
+  });
+
+  it("exports every sub-seller and notification-settings model type from the package root", () => {
+    const file: UploadFile = { filename: "pan.pdf", content: new Uint8Array() };
+    const update: UpdateNotificationSettingsParams = { buyerSmsNotificationsEnabled: false };
+    const shapes: [
+      SubSeller?,
+      SubSellerKyc?,
+      SubSellerKycFields?,
+      RegisterSubSellerParams?,
+      ResubmitSubSellerKycParams?,
+      SubSellerConsent?,
+      SubSellerRegistration?,
+      VerifySubSellerConsentParams?,
+      NotificationSettings?,
+    ] = [];
+    expect([typeof file, update.buyerSmsNotificationsEnabled, shapes]).toEqual(["object", false, []]);
   });
 
   it("exports the pagination runtime helpers", () => {

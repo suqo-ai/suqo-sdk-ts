@@ -9,6 +9,8 @@ import { ByopResource } from "../src/resources/byop.js";
 import { CheckoutSessionsResource } from "../src/resources/checkoutSessions.js";
 import { PayoutsResource } from "../src/resources/payouts.js";
 import { BankAccountsResource } from "../src/resources/bankAccounts.js";
+import { SubSellersResource } from "../src/resources/subSellers.js";
+import { NotificationSettingsResource } from "../src/resources/notificationSettings.js";
 
 describe("SuqoClient", () => {
   it("resolves sandbox for a su_test_key_ key and never throws for a well-formed key", () => {
@@ -63,6 +65,53 @@ describe("SuqoClient", () => {
     expect(suqo.checkoutSessions).toBeInstanceOf(CheckoutSessionsResource);
     expect(suqo.webhooks).toBeInstanceOf(WebhooksResource);
     expect(suqo.byop).toBeInstanceOf(ByopResource);
+  });
+
+  it("attaches .subSellers and .notificationSettings", () => {
+    const suqo = new SuqoClient({ apiKey: "su_key_abc123" });
+    expect(suqo.subSellers).toBeInstanceOf(SubSellersResource);
+    expect(suqo.notificationSettings).toBeInstanceOf(NotificationSettingsResource);
+  });
+
+  it("account defaults to null", () => {
+    expect(new SuqoClient({ apiKey: "su_test_key_abc123" }).account).toBeNull();
+  });
+
+  it("withAccount(id) returns a new client acting as that sub-seller", () => {
+    const suqo = new SuqoClient({ apiKey: "su_test_key_abc123" });
+    expect(suqo.withAccount("usr_Ab12").account).toBe("usr_Ab12");
+  });
+
+  it("withAccount(id) leaves the original client unchanged", () => {
+    const suqo = new SuqoClient({ apiKey: "su_test_key_abc123" });
+    suqo.withAccount("usr_Ab12");
+    expect(suqo.account).toBeNull();
+  });
+
+  it("withAccount(id) keeps the key's environment and settings", () => {
+    const shop = new SuqoClient({ apiKey: "su_test_key_abc123", timeout: 5_000, maxRetries: 0 }).withAccount("usr_1");
+    expect([shop.baseUrl, shop.timeout, shop.maxRetries]).toEqual(["https://test-be.suqo.ai", 5_000, 0]);
+  });
+
+  it("withAccount(id) sends Suqo-Account on requests", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ count: 0, next: null, previous: null, results: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await new SuqoClient({ apiKey: "su_test_key_abc123" }).withAccount("usr_Ab12").products.list();
+      const init = fetchMock.mock.calls[0]![1] as RequestInit;
+      expect((init.headers as Record<string, string>)["Suqo-Account"]).toBe("usr_Ab12");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("withAccount('') throws SuqoConfigError", () => {
+    expect(() => new SuqoClient({ apiKey: "su_test_key_abc123" }).withAccount("")).toThrow(SuqoConfigError);
   });
 
   it("a resource attached to the client actually makes requests through it (end-to-end wiring proof)", async () => {

@@ -10,6 +10,8 @@ import {
   PayoutsResource,
   BankAccountsResource,
   ByopResource,
+  SubSellersResource,
+  NotificationSettingsResource,
 } from "./resources/index.js";
 
 /** Options accepted by {@link SuqoClient}'s constructor (SDK-SPEC.md §2, §4; addendum §5). */
@@ -31,6 +33,12 @@ export interface SuqoClientOptions {
   maxRetries?: number;
   /** Advanced: custom undici dispatcher for connection-pool tuning, passed through opaquely (Ticket 2). */
   dispatcher?: unknown;
+  /**
+   * A sub-seller's id (`usr_…`) to act as: sent as the `Suqo-Account` header on every request, so
+   * every call runs as that business. Usually set through {@link SuqoClient.withAccount} instead.
+   * An id that isn't one of your active sub-sellers is refused with `PermissionDeniedError`.
+   */
+  account?: string;
 }
 
 /**
@@ -50,6 +58,7 @@ export interface SuqoClientOptions {
  */
 export class SuqoClient {
   readonly #config: SdkConfig;
+  readonly #options: SuqoClientOptions;
 
   /** Browse the seller's active products (SDK-SPEC.md §5, §6). The only resource that works pre-KYC. */
   readonly products: ProductsResource;
@@ -70,9 +79,14 @@ export class SuqoClient {
   readonly bankAccounts: BankAccountsResource;
   /** BYOP: list payment methods, replace your own gateway credentials and set the processing fee (SDK-SPEC.md §5). */
   readonly byop: ByopResource;
+  /** Register the businesses you act for, ask for consent, and follow or resubmit their KYC. */
+  readonly subSellers: SubSellersResource;
+  /** Your buyer email/SMS override for the sub-seller a {@link SuqoClient.withAccount} client acts for. */
+  readonly notificationSettings: NotificationSettingsResource;
 
   constructor(options: SuqoClientOptions) {
     this.#config = new SdkConfig(options);
+    this.#options = { ...options };
     const http = new HttpClient(this.#config);
     this.products = new ProductsResource(http);
     this.subscriptions = new SubscriptionsResource(http);
@@ -82,6 +96,28 @@ export class SuqoClient {
     this.payouts = new PayoutsResource(http);
     this.bankAccounts = new BankAccountsResource(http);
     this.byop = new ByopResource(http);
+    this.subSellers = new SubSellersResource(http);
+    this.notificationSettings = new NotificationSettingsResource(http);
+  }
+
+  /**
+   * A new client, with the same key and settings, that acts as one of your sub-sellers: every call
+   * sends its id as the `Suqo-Account` header. This client is left unchanged.
+   *
+   * ```ts
+   * const shop = suqo.withAccount(subSeller.id);
+   * await shop.checkoutSessions.create({ ... }); // runs as that business
+   * ```
+   *
+   * Throws `SuqoConfigError` for an empty id or one with whitespace.
+   */
+  withAccount(subSellerId: string): SuqoClient {
+    return new SuqoClient({ ...this.#options, account: subSellerId });
+  }
+
+  /** The sub-seller id this client acts as (`Suqo-Account`), or `null` for your own account. */
+  get account(): string | null {
+    return this.#config.account;
   }
 
   /** `"sandbox" | "live"` — inferred from the key prefix, never selected explicitly (SDK-SPEC.md §2). */

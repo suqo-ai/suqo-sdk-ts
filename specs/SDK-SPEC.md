@@ -29,6 +29,8 @@ The SDK wraps exactly the documented API surface:
 | Payouts          | `create`, `list`, `retrieve`                                                                        | Specified       |
 | Bank accounts    | `list`, `create`, `retrieve`, `update`, `delete`, `sendOtp`                                         | Specified       |
 | BYOP             | `listPaymentMethods`, `replaceCredentials`, `updateProcessingFee`                                                | Specified       |
+| Sub-sellers      | `list`, `autoPaging`, `register`, `requestConsent`, `verifyConsent`, `resubmitKyc`; `client.withAccount(id)` | Specified       |
+| Notification settings | `retrieve`, `update` (on a `withAccount()` client only)                                      | Specified       |
 
 The SDK is **server-side only**. The API key is full-access and scoped to a
 seller account; it must never reach a browser. Every language package states
@@ -144,7 +146,7 @@ client.webhooks.replace(id, params)   (PUT — full overwrite)
 client.webhooks.update(id, params)    (PATCH — only the given fields)
 client.webhooks.delete(id)            (204, resolves void)
 client.webhooks.retrieveSecret()      -> { signingSecret }
-client.webhooks.testDelivery(id)      (202, resolves void)
+client.webhooks.testDelivery(id)      -> { deliveryId }   (202; null if the API omits it)
 
 client.payouts.create()
                  -> Payout   (no arguments; pays due transactions to the verified
@@ -172,7 +174,35 @@ client.byop.replaceCredentials(paymentMethodId, credentials)
 client.byop.updateProcessingFee(paymentMethodId, { processingFee })
                  -> { processingFee }   (PATCH; decimal string, null clears;
                                          refused for Khalti/NPS)
+
+client.withAccount(subSellerId)
+                 -> a new client that sends `Suqo-Account: <subSellerId>` on every request
+                    (same as the `account` constructor option; read back as client.account)
+client.subSellers.list({ page?, pageSize? }) / .autoPaging()
+                 -> paginated SubSeller list (newest first)
+client.subSellers.register({ email, phone?, legalBusinessName, contactPersonName,
+                             businessAddress, taxDocumentType?, number?,
+                             registrationDocument, businessLogo? })
+                 -> { result: "created", subSeller }            (201)
+                  | { result: "consent_requested", consentId }  (202: email already on SUQO)
+                    (multipart; number required when taxDocumentType is set)
+client.subSellers.requestConsent(email)
+                 -> { consentId, detail }   (POST /sub-sellers/registration/ with email only)
+client.subSellers.verifyConsent(consentId, { code })
+                 -> SubSeller   (POST /sub-sellers/consent/{consentId}/verify/)
+client.subSellers.resubmitKyc(subSellerId, params)
+                 -> SubSeller   (multipart PATCH /sub-sellers/{subSellerId}/kyc/; at least one field)
+client.withAccount(id).notificationSettings.retrieve()
+                 -> NotificationSettings { buyerEmailNotificationsEnabled, buyerSmsNotificationsEnabled }
+client.withAccount(id).notificationSettings.update(params)
+                 -> NotificationSettings   (PATCH; either switch, or both)
 ```
+
+- **Acting as a sub-seller.** `Suqo-Account` is sent only from a `withAccount()`
+  client (or the `account` option). Every `subSellers` method is refused by the
+  API with that header, so the SDK throws `SuqoConfigError` before the request.
+  `notificationSettings` needs it (the API answers 400 without it), so the SDK
+  throws `SuqoConfigError` on a client without an account.
 
 - **BYOP needs the account switched on by Suqo.** Until then every `byop`
   write (`replaceCredentials`, `updateProcessingFee`) answers `403` `detail: "Your own
@@ -257,7 +287,7 @@ Normalized hierarchy (same names, idiomatic casing per language):
 | `PermissionDeniedError` | `403` any other body (`detail` alone)           | not `PermissionError` — a Python builtin (Naming Map R2) |
 | `ValidationError`     | `400`                                             | exposes `fieldErrors: Record<string,string[]>`     |
 | `NotFoundError`       | `404`                                             |                                                    |
-| `RateLimitError`      | `429`                                             | live on `checkoutSessions.create`, `byop.replaceCredentials`, `byop.updateProcessingFee` (§10); exposes `retryAfter` |
+| `RateLimitError`      | `429`                                             | live on `checkoutSessions.create`, the BYOP writes, the `subSellers` writes and `webhooks.testDelivery` (§10); exposes `retryAfter` |
 | `ServerError`         | `5xx`                                             |                                                    |
 | `NetworkError`        | transport failure / timeout                       |                                                    |
 
@@ -320,7 +350,8 @@ The helper MUST:
 
 Event payloads (`checkout.succeeded`, `checkout.failed`,
 `subscription.status_changed`, and the `api_key.*` events — `api_key.created`,
-`api_key.deleted`, `api_key.expiring_soon`, `api_key.expired`) are documented
+`api_key.deleted`, `api_key.expiring_soon`, `api_key.expired` — and
+`kyc.status_changed`) are documented
 as types. `amount` is a **decimal
 string** — never parse to float. Note the test-delivery body differs (fields
 under `data`); the helper verifies signatures for it but callers should not use
@@ -358,8 +389,11 @@ host application.
 ## 10. Rate limiting
 
 Rate limiting is enforced on `POST /checkout-sessions/`
-(`checkoutSessions.create`), 20 sessions a minute per account, and on the two
-BYOP writes (`byop.replaceCredentials`, `byop.updateProcessingFee`; limit not published).
+(`checkoutSessions.create`), 20 sessions a minute per account, on the two
+BYOP writes (`byop.replaceCredentials`, `byop.updateProcessingFee`; limit not published),
+on `subSellers.register`, `requestConsent` and `resubmitKyc` (one shared limit,
+10 an hour per account by default), on `subSellers.verifyConsent` (20 an hour
+per account by default, be-suqo `THROTTLE_RATE_SUB_SELLER_CONSENT`; not in Swagger), and on `webhooks.testDelivery` (10 a minute per account by default).
 Every other endpoint is unlimited. All are writes, so the rules below apply
 to each.
 

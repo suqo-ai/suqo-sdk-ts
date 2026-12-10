@@ -2,7 +2,7 @@ import type { WebhookEventType } from "./WebhookEvent.js";
 
 /**
  * The webhook-management model types (`specs/openapi.yaml` `Webhook` / `CreateWebhookRequest` /
- * `ReplaceWebhookRequest` / `UpdateWebhookRequest` / `WebhookSecret` — SDK-SPEC.md §5, §9).
+ * `ReplaceWebhookRequest` / `UpdateWebhookRequest` / `WebhookSecret`, plus `WebhookTestDelivery` — SDK-SPEC.md §5, §9).
  * These describe *registrations* — which endpoint receives which event. The deliveries themselves
  * are typed in `./WebhookEvent.js`.
  *
@@ -63,4 +63,14 @@ export interface UpdateWebhookParams {
 export interface WebhookSecret {
   /** `whsec_…` — pass it as `secret` to `webhooks.verify()`. Treat it like a password: never log it. */
   signingSecret: string;
+}
+
+/** What `webhooks.testDelivery()` returns. */
+export interface WebhookTestDelivery {
+  /**
+   * The id the test is sent with — the `X-SUQO-Delivery-Id` header and the `delivery_id` body field
+   * your endpoint receives — so you can match this call to the request that arrives. `null` only
+   * if the API didn't send one (it does since 2026-12-07).
+   */
+  deliveryId: string | null;
 }

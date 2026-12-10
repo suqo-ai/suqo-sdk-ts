@@ -1,5 +1,7 @@
 # BYOP (bring your own payment)
 
+> **Runnable example:** [`examples/byop.ts`](../../examples/byop.ts) — list methods, set a fee, and save eSewa credentials (with the optional `intentMerchantSecret`).
+
 `suqo.byop` lets an account collect payments on its **own** gateway accounts (eSewa, Khalti, NPS, connectIPS, Fonepay) instead of Suqo's. Suqo switches an account to BYOP — the API can't. Until then `replaceCredentials()` and `updateProcessingFee()` throw `PermissionDeniedError` ("Your own payment account isn't enabled."); `listPaymentMethods()` still works.
 
 ## List payment methods
@@ -22,12 +24,13 @@ await suqo.byop.replaceCredentials(esewa.paymentTypeId, {
 ```
 
 - **Send the full set every time** — it replaces what is stored. Write keys in camelCase (`merchantSecret`); the SDK sends them snake_case (`merchant_secret`), and a snake_case key throws `SuqoConfigError`.
-- **Every field below is required for its gateway, and none can be empty.** TypeScript flags a missing or misspelled field at compile time; at runtime the API checks the set and a refused one is a `ValidationError`. A gateway not listed here is sent as is at runtime; TypeScript needs a cast (`as unknown as ByopCredentials`) until the SDK adds it.
+- **Every field below is required for its gateway, and none can be empty** — except eSewa's optional `intentMerchantSecret`. TypeScript flags a missing or misspelled field at compile time; at runtime the API checks the set and a refused one is a `ValidationError`. A gateway not listed here is sent as is at runtime; TypeScript needs a cast (`as unknown as ByopCredentials`) until the SDK adds it.
 - Fields per gateway:
 
   | Gateway (`paymentType`)       | Fields                                                                                              |
   | ----------------------------- | --------------------------------------------------------------------------------------------------- |
-  | `esewa`, `esewa_intent`       | `productCode`, `merchantSecret`                                                                     |
+  | `esewa`                       | `productCode`, `merchantSecret`; optional `intentMerchantSecret` (your Intent access key — turns on eSewa mobile payments; left out, mobile buyers get the web form) |
+  | `esewa_intent` (deprecated)   | Retired by the API: saving credentials for it is a `ValidationError`. Use `esewa` with `intentMerchantSecret` |
   | `khalti`                      | `merchantSecret`                                                                                    |
   | `nps`                         | `merchantId`, `merchantName`, `apiUsername`, `apiPassword`, `merchantSecret`, `isWebhooksUrlSet: true` |
   | `connectips`                  | `merchantId`, `appId`, `appName`, `appPassword`, `pfx` (base64), `pfxPassword`, `isResponseUrlConfirmation: true` |

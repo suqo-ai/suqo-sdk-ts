@@ -6,6 +6,7 @@ import type {
   UpdateWebhookParams,
   Webhook,
   WebhookSecret,
+  WebhookTestDelivery,
 } from "../models/index.js";
 import { assertPathId } from "../utils/index.js";
 
@@ -183,16 +184,19 @@ export class WebhooksResource {
 
   /**
    * Queues a signed test delivery to the webhook's endpoint so you can check your receiver. It
-   * resolves once the job is queued; the delivery itself arrives asynchronously. Note a test
-   * delivery's body differs from a real event's (fields under `data`) — use it to check
-   * `verify()`, not your payload parsing. Not auto-retryable (SDK-SPEC.md §8, §12).
+   * resolves once the job is queued, with the `deliveryId` the test is sent with (the
+   * `X-SUQO-Delivery-Id` header your endpoint receives); the delivery itself arrives
+   * asynchronously. Note a test delivery's body differs from a real event's (fields under `data`)
+   * — use it to check `verify()`, not your payload parsing. Not auto-retryable (SDK-SPEC.md §8, §12).
    */
-  async testDelivery(id: string): Promise<void> {
+  async testDelivery(id: string): Promise<WebhookTestDelivery> {
     assertPathId(id, "webhooks.testDelivery", RESERVED_SEGMENTS);
-    await this.#http.request<unknown>({
+    const wire = await this.#http.request<{ delivery_id?: string | null } | null | undefined>({
       method: "POST",
       path: `${WEBHOOKS_PATH}/${encodeURIComponent(id)}/test-delivery`,
     });
+    // `?? null`: an API older than 2026-12-07 answered `{ detail }` alone.
+    return { deliveryId: wire?.delivery_id ?? null };
   }
 
   /**

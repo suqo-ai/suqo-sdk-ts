@@ -127,11 +127,29 @@ describe("WebhooksResource management", () => {
     expect(lastCall()).toMatchObject({ url: `${BASE}/secret/`, method: "GET" });
   });
 
-  it("testDelivery(id) POSTs to /api/v1/webhooks/{id}/test-delivery/ and resolves once queued (202)", async () => {
+  it("testDelivery(id) POSTs to /api/v1/webhooks/{id}/test-delivery/", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ detail: "Test webhook enqueued.", delivery_id: "7f1c2a9e-0b6d-4c1e-9a54-3f2d8e6b1c70" }, 202),
+    );
+
+    await webhooks().testDelivery("whk_test0001");
+    expect(lastCall()).toMatchObject({ url: `${BASE}/whk_test0001/test-delivery/`, method: "POST" });
+  });
+
+  it("testDelivery(id) resolves with the delivery_id the test is sent with, as deliveryId", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ detail: "Test webhook enqueued.", delivery_id: "7f1c2a9e-0b6d-4c1e-9a54-3f2d8e6b1c70" }, 202),
+    );
+
+    await expect(webhooks().testDelivery("whk_test0001")).resolves.toEqual({
+      deliveryId: "7f1c2a9e-0b6d-4c1e-9a54-3f2d8e6b1c70",
+    });
+  });
+
+  it("testDelivery(id) resolves deliveryId: null when the API sends no delivery_id", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ detail: "Test webhook enqueued." }, 202));
 
-    await expect(webhooks().testDelivery("whk_test0001")).resolves.toBeUndefined();
-    expect(lastCall()).toMatchObject({ url: `${BASE}/whk_test0001/test-delivery/`, method: "POST" });
+    await expect(webhooks().testDelivery("whk_test0001")).resolves.toEqual({ deliveryId: null });
   });
 
   it("a non-KYC 403 surfaces as PermissionDeniedError", async () => {

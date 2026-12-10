@@ -84,6 +84,34 @@ describe("HttpClient", () => {
     expect(init?.body).toBeUndefined();
   });
 
+  it("sends a FormData body as is, without a hand-set Content-Type (fetch adds the boundary)", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ ok: true }, { status: 201 }));
+    const form = new FormData();
+    form.append("email", "shop@example.com");
+    await client().request({ method: "POST", path: "/api/v1/sub-sellers/registration", body: form });
+
+    const [, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(init?.body).toBe(form);
+    expect((init?.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+  });
+
+  it("sends Suqo-Account when the config has an account", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ ok: true }));
+    const config = new SdkConfig({ apiKey: "su_test_key_abc123", account: "usr_Ab12Cd34Ef56Gh78" });
+    await new HttpClient(config, { sleep: instantSleep }).request({ method: "GET", path: "/api/v1/products" });
+
+    const [, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect((init?.headers as Record<string, string>)["Suqo-Account"]).toBe("usr_Ab12Cd34Ef56Gh78");
+  });
+
+  it("does not send Suqo-Account without an account", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ ok: true }));
+    await client().request({ method: "GET", path: "/api/v1/products" });
+
+    const [, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(init?.headers as Record<string, string>).not.toHaveProperty("Suqo-Account");
+  });
+
   it("does not send Content-Type on a GET", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ ok: true }));
     await client().request({ method: "GET", path: "/api/v1/products" });

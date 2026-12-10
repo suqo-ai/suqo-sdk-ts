@@ -1,5 +1,7 @@
 # Webhooks
 
+> **Runnable example:** [`examples/verify-webhook.ts`](../../examples/verify-webhook.ts) — signature verification, and `testDelivery()` with its `deliveryId` when `SUQO_WEBHOOK_ID` is set.
+
 `suqo.webhooks` does two jobs:
 
 - **`verify()`** confirms an inbound delivery genuinely came from SUQO and hasn't been tampered with or replayed. It makes **no network call** and stores no secret — you pass your own webhook signing secret into every call, and it's never logged or cached by the SDK.
@@ -63,6 +65,7 @@ The event shapes:
 | `subscription.status_changed` | `subscription_id`, `previous_status`, `current_status`, `changed_at` |
 | `api_key.created` / `api_key.expired` / `api_key.expiring_soon` | `api_key_id`, `name`, `masked_key`, `expires_at` (`null` if the key never expires), `created_at` |
 | `api_key.deleted` | The same, plus `deleted_at` |
+| `kyc.status_changed` | `account_id`, `previous_status`, `current_status`, `rejection_reason` (`null` unless rejected), `changed_at`, `delivery_id`. See [sub-sellers](sub-sellers.md#kyc). |
 
 ### Checkout events — changed in 2.0.0
 
@@ -123,7 +126,7 @@ await suqo.webhooks.replace(webhook.id, {                    // PUT — event an
 await suqo.webhooks.delete(webhook.id);                      // past delivery records are kept
 
 const { signingSecret } = await suqo.webhooks.retrieveSecret(); // pass as `secret` to verify()
-await suqo.webhooks.testDelivery(webhook.id);                // queues a signed test delivery
+const { deliveryId } = await suqo.webhooks.testDelivery(webhook.id); // queues a signed test delivery
 ```
 
 | Method | HTTP | Notes |
@@ -135,7 +138,7 @@ await suqo.webhooks.testDelivery(webhook.id);                // queues a signed 
 | `update(id, params)` | `PATCH` | Partial — `{ isActive: false }` pauses deliveries without deleting the webhook |
 | `delete(id)` | `DELETE` | Resolves to `undefined` |
 | `retrieveSecret()` | `GET` | Creates the secret on the first call; it can't be rotated through the API. Treat it like a password — never log it |
-| `testDelivery(id)` | `POST` | Resolves once queued; the delivery itself arrives asynchronously |
+| `testDelivery(id)` | `POST` | Resolves once queued with `{ deliveryId }` — the `X-SUQO-Delivery-Id` header (and `delivery_id` body field) the test arrives with, so you can match it at your endpoint. The delivery itself arrives asynchronously |
 
 `replace` and `update` follow the same rule as the rest of the SDK: `update` is always a partial change (as on [`customers.update()`](customers.md)), and `replace` is the full overwrite. Every method that takes an id throws `SuqoConfigError` for an empty, `"."` or `".."` id, before any request. None of the writes are retried automatically.
 

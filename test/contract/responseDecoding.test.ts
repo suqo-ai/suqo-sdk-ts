@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { SuqoClient } from "../../src/client.js";
-import { mockPaymentMethod, resetCapturedRequests, server } from "./support.js";
+import { mockPaymentMethod, mockSubSeller, resetCapturedRequests, server } from "./support.js";
 
 /**
  * Contract tests: response decoding (SDK-SPEC.md §15, addendum §11 must-cover list) — a real
@@ -209,12 +209,17 @@ describe("contract: response decoding", () => {
     expect(session.sellerDetails.businessLogo).toBeNull();
   });
 
-  it("webhooks.list()/retrieveSecret() decode camelCase; delete()/testDelivery() resolve to undefined", async () => {
+  it("webhooks.list()/retrieveSecret() decode camelCase; delete() resolves to undefined", async () => {
     const [webhook] = await client().webhooks.list();
     expect(webhook?.endpointUrl).toBe("https://example.com/hooks/suqo");
     await expect(client().webhooks.retrieveSecret()).resolves.toEqual({ signingSecret: "whsec_contract_test" });
     await expect(client().webhooks.delete("whk_contract01")).resolves.toBeUndefined();
-    await expect(client().webhooks.testDelivery("whk_contract01")).resolves.toBeUndefined();
+  });
+
+  it("webhooks.testDelivery() decodes delivery_id as deliveryId", async () => {
+    await expect(client().webhooks.testDelivery("whk_contract01")).resolves.toEqual({
+      deliveryId: "7f1c2a9e-0b6d-4c1e-9a54-3f2d8e6b1c70",
+    });
   });
 
   it("byop.listPaymentMethods()/updateProcessingFee() decode camelCase; replaceCredentials() resolves to undefined", async () => {
@@ -236,5 +241,40 @@ describe("contract: response decoding", () => {
 
     expect(typeof price).toBe("string");
     expect(typeof totalSubscribers).toBe("string");
+  });
+
+  it("subSellers.list() decodes camelCase SubSeller objects with a nested kyc", async () => {
+    const page = await client().subSellers.list();
+    expect(page.results[0]).toMatchObject({
+      id: mockSubSeller.id,
+      legalBusinessName: "Example Traders Pvt. Ltd.",
+      kyc: { status: "KYC_VERIFICATION_PENDING", rejectionReason: null },
+    });
+    expect(page.results[0]).not.toHaveProperty("legal_business_name");
+  });
+
+  it("subSellers.register() decodes a 201 as { result: 'created' }", async () => {
+    const registration = await client().subSellers.register({
+      email: "shop@example.com",
+      legalBusinessName: "Example Traders Pvt. Ltd.",
+      contactPersonName: "Sita Sharma",
+      businessAddress: "Kathmandu",
+      taxDocumentType: "pan",
+      number: "123456789",
+      registrationDocument: { filename: "pan.pdf", content: new Uint8Array([0x25, 0x50, 0x44, 0x46]) },
+    });
+    expect(registration).toMatchObject({ result: "created", subSeller: { id: mockSubSeller.id } });
+  });
+
+  it("subSellers.requestConsent() decodes a 202 into consentId", async () => {
+    await expect(client().subSellers.requestConsent("shop@example.com")).resolves.toMatchObject({
+      consentId: "con_Contract01AbCdEf",
+    });
+  });
+
+  it("notificationSettings.update() decodes camelCase switches", async () => {
+    await expect(
+      client().withAccount("usr_Contract01AbCdEf").notificationSettings.update({ buyerSmsNotificationsEnabled: false }),
+    ).resolves.toEqual({ buyerEmailNotificationsEnabled: true, buyerSmsNotificationsEnabled: false });
   });
 });

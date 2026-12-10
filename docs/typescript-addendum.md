@@ -151,7 +151,7 @@ suqo.webhooks.replace(id, params)                           // -> Webhook (PUT, 
 suqo.webhooks.update(id, params)                            // -> Webhook (PATCH, given fields only)
 suqo.webhooks.delete(id)                                    // -> void
 suqo.webhooks.retrieveSecret()                              // -> WebhookSecret
-suqo.webhooks.testDelivery(id)                              // -> void
+suqo.webhooks.testDelivery(id)                              // -> WebhookTestDelivery
 suqo.webhooks.verify({ rawBody, signature, timestamp, secret, toleranceSec? }) // -> boolean, no network
 
 suqo.payouts.create()                                       // -> Payout (no args)
@@ -166,6 +166,14 @@ suqo.bankAccounts.delete(id)                                // -> void
 suqo.byop.listPaymentMethods()                              // -> PaymentMethod[] (unpaginated)
 suqo.byop.replaceCredentials(paymentMethodId, credentials)     // -> void (PATCH, replaces full set)
 suqo.byop.updateProcessingFee(paymentMethodId, { processingFee })     // -> ByopFee (PATCH, null clears)
+suqo.subSellers.list({ page?, pageSize? })                  // -> Page<SubSeller>
+suqo.subSellers.register(params)                            // -> SubSellerRegistration (multipart; created | consent_requested)
+suqo.subSellers.requestConsent(email)                       // -> SubSellerConsent
+suqo.subSellers.verifyConsent(consentId, { code })          // -> SubSeller
+suqo.subSellers.resubmitKyc(subSellerId, params)            // -> SubSeller (multipart PATCH)
+suqo.withAccount(subSellerId)                               // -> SuqoClient sending Suqo-Account
+suqo.withAccount(id).notificationSettings.retrieve()        // -> NotificationSettings
+suqo.withAccount(id).notificationSettings.update(params)    // -> NotificationSettings (PATCH)
 
 // Every paginated list() also has autoPaging(params?) — see §7.
 ```

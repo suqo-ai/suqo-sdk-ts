@@ -44,10 +44,23 @@ export type {
   ReplaceWebhookParams,
   UpdateWebhookParams,
   WebhookSecret,
+  WebhookTestDelivery,
 } from "./Webhook.js";
 export type { Payout } from "./Payout.js";
 export type { BankAccount, CreateBankAccountParams, UpdateBankAccountParams } from "./BankAccount.js";
 export type { PaymentMethod, ByopCredentials, UpdateByopFeeParams, ByopFee } from "./Byop.js";
+export type {
+  SubSeller,
+  SubSellerKyc,
+  SubSellerKycFields,
+  RegisterSubSellerParams,
+  ResubmitSubSellerKycParams,
+  SubSellerConsent,
+  SubSellerRegistration,
+  UploadFile,
+  VerifySubSellerConsentParams,
+} from "./SubSeller.js";
+export type { NotificationSettings, UpdateNotificationSettingsParams } from "./NotificationSettings.js";
 export type { MessageResponse } from "./MessageResponse.js";
 export type {
   CheckoutSucceededEvent,
@@ -57,6 +70,7 @@ export type {
   ApiKeyDeletedEvent,
   ApiKeyExpiredEvent,
   ApiKeyExpiringSoonEvent,
+  KycStatusChangedEvent,
   WebhookEvent,
   WebhookEventType,
 } from "./WebhookEvent.js";
