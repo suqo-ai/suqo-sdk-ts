@@ -6,7 +6,7 @@
  */
 
 /** SDK version, stamped into request headers. Bumped by release-please with package.json — the trailing marker is what it looks for, so keep it on this line. */
-export const VERSION = "2.2.1"; // x-release-please-version
+export const VERSION = "2.3.0"; // x-release-please-version
 
 export {
   SuqoError,
