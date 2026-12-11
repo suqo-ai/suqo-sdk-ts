@@ -444,6 +444,10 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429':
+          $ref: '#/components/responses/RateLimited'
+          # Not in prod Swagger: be-suqo ExternalSubscriptionRenewView throttles with
+          # scope `checkout_session`, sharing POST /checkout-sessions/'s bucket.
 
   /api/v1/checkout-sessions/:
     post:

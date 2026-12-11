@@ -1,8 +1,9 @@
 # Rate limiting
 
 > **Status: Live, on a few writes.** The API rate-limits
-> `checkoutSessions.create()`, the BYOP writes, `webhooks.testDelivery()` and
-> the sub-seller writes. Every other call is unlimited. See
+> `checkoutSessions.create()`, `subscriptions.renew()`, the BYOP writes,
+> `webhooks.testDelivery()`, the sub-seller writes and the bank-account OTP
+> calls. Every other call is unlimited. See
 > [`SDK-SPEC.md` §10](../../specs/SDK-SPEC.md).
 
 ## What's limited
@@ -13,7 +14,10 @@
 | `byop.replaceCredentials()`, `byop.updateProcessingFee()` | Not published | `429` → `RateLimitError` |
 | `webhooks.testDelivery()` | 10 a minute, per account (default) | `429` → `RateLimitError` |
 | `subSellers.register()`, `subSellers.requestConsent()`, `subSellers.resubmitKyc()` | 10 an hour combined, per account (default) | `429` → `RateLimitError` |
-| `subSellers.verifyConsent()` | 20 an hour, per account (backend default `THROTTLE_RATE_SUB_SELLER_CONSENT`; not in Swagger) | `429` → `RateLimitError` |
+| `subSellers.verifyConsent()` | 20 an hour, per account (backend default `THROTTLE_RATE_SUB_SELLER_CONSENT`; Swagger lists the `429` but not the figure) | `429` → `RateLimitError` |
+| `subscriptions.renew()` | Shares `checkoutSessions.create()`'s 20 a minute, per account (be-suqo `ExternalSubscriptionRenewView`, scope `checkout_session`; not in Swagger) | `429` → `RateLimitError` |
+| `bankAccounts.sendOtp()` | 2 a minute, per account (backend default `THROTTLE_RATE_RESEND_OTP`; Swagger lists the `429` but not the figure) | `429` → `RateLimitError` |
+| `bankAccounts.update()` | 5 a minute, per account (backend default `THROTTLE_RATE_OTP_CONFIRM`; Swagger lists the `429` but not the figure), so the emailed code can't be brute-forced | `429` → `RateLimitError` |
 
 Every other endpoint is unlimited today.
 

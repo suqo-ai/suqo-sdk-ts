@@ -405,7 +405,11 @@ Rate limiting is enforced on `POST /checkout-sessions/`
 BYOP writes (`byop.replaceCredentials`, `byop.updateProcessingFee`; limit not published),
 on `subSellers.register`, `requestConsent` and `resubmitKyc` (one shared limit,
 10 an hour per account by default), on `subSellers.verifyConsent` (20 an hour
-per account by default, be-suqo `THROTTLE_RATE_SUB_SELLER_CONSENT`; not in Swagger), and on `webhooks.testDelivery` (10 a minute per account by default).
+per account by default, be-suqo `THROTTLE_RATE_SUB_SELLER_CONSENT`), on `webhooks.testDelivery` (10 a minute per account by default),
+on `subscriptions.renew` (shares the `checkoutSessions.create` bucket, 20 a minute per account; be-suqo
+scope `checkout_session`, not in Swagger), and on the bank-account OTP calls: `bankAccounts.sendOtp`
+(2 a minute, `THROTTLE_RATE_RESEND_OTP`) and `bankAccounts.update` (5 a minute, `THROTTLE_RATE_OTP_CONFIRM`).
+Figures not in Swagger are be-suqo defaults.
 Every other endpoint is unlimited. All are writes, so the rules below apply
 to each.
 
