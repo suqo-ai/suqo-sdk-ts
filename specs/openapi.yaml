@@ -632,8 +632,8 @@ paths:
         `byop_credentials_partial_update`; registered as `replace` in the SDK so `update`
         means a partial change on every resource (Naming Map 1.4).
 
-        Fields per gateway: esewa / esewa_intent `product_code`,
-        `merchant_secret`; khalti `merchant_secret`; nps `merchant_id`,
+        Fields per gateway: esewa `product_code`, `merchant_secret`,
+        optional `intent_merchant_secret`; khalti `merchant_secret`; nps `merchant_id`,
         `merchant_name`, `api_username`, `api_password`, `merchant_secret`,
         `is_webhooks_url_set` (checkbox); connectips `merchant_id`, `app_id`,
         `app_name`, `app_password`, `pfx` (base64 file), `pfx_password`,
@@ -2051,7 +2051,7 @@ components:
         payment_type:
           type: string
           description: >
-            Gateway, e.g. "esewa", "esewa_intent", "khalti", "nps",
+            Gateway, e.g. "esewa", "khalti", "nps",
             "connectips", "fonepay-checkout" (captured 2026-11-20; Swagger's
             credential list says "fonepay", an internal name — backend
             confirmed "fonepay-checkout" is correct).

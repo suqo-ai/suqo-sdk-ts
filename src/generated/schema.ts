@@ -333,7 +333,7 @@ export interface paths {
         /**
          * Replace BYOP credentials
          * @description Replaces your own gateway credentials for one payment method. Send the full set every time; it replaces what is stored. Every field listed for the gateway is required and non-empty; unknown keys are refused; a checkbox that is false or missing fails with "Please confirm this before saving." (backend-confirmed 2026-11-20). Text and secret values are capped at 500 characters; files are base64 strings under 2.5 MB; a checkbox field must be `true`. Credentials are never returned: each save is checked in the background, read `is_verified` on the payment-method list. Replacing saved credentials emails the company address. Swagger's operationId is `byop_credentials_partial_update`; registered as `replace` in the SDK so `update` means a partial change on every resource (Naming Map 1.4).
-         *     Fields per gateway: esewa / esewa_intent `product_code`, `merchant_secret`; khalti `merchant_secret`; nps `merchant_id`, `merchant_name`, `api_username`, `api_password`, `merchant_secret`, `is_webhooks_url_set` (checkbox); connectips `merchant_id`, `app_id`, `app_name`, `app_password`, `pfx` (base64 file), `pfx_password`, `is_response_url_confirmation` (checkbox); fonepay-checkout `username`, `password`, `private_key` (base64 file), `terminal_id`.
+         *     Fields per gateway: esewa `product_code`, `merchant_secret`, optional `intent_merchant_secret`; khalti `merchant_secret`; nps `merchant_id`, `merchant_name`, `api_username`, `api_password`, `merchant_secret`, `is_webhooks_url_set` (checkbox); connectips `merchant_id`, `app_id`, `app_name`, `app_password`, `pfx` (base64 file), `pfx_password`, `is_response_url_confirmation` (checkbox); fonepay-checkout `username`, `password`, `private_key` (base64 file), `terminal_id`.
          *     NOTE (write op): not auto-retryable until idempotency ships.
          */
         patch: operations["replaceByopCredentials"];
@@ -1121,7 +1121,7 @@ export interface components {
              * @description The id the BYOP credentials and fee routes take.
              */
             payment_type_id: string;
-            /** @description Gateway, e.g. "esewa", "esewa_intent", "khalti", "nps", "connectips", "fonepay-checkout" (captured 2026-11-20; Swagger's credential list says "fonepay", an internal name — backend confirmed "fonepay-checkout" is correct). */
+            /** @description Gateway, e.g. "esewa", "khalti", "nps", "connectips", "fonepay-checkout" (captured 2026-11-20; Swagger's credential list says "fonepay", an internal name — backend confirmed "fonepay-checkout" is correct). */
             payment_type: string;
             alias?: string | null;
             logo?: string | null;

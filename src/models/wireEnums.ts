@@ -30,7 +30,6 @@ export type PayoutStatus = "PENDING" | "COMPLETED" | Loose;
 /** A BYOP payment method's gateway. The list sends `fonepay-checkout` where Swagger says `fonepay`. */
 export type PaymentType =
   | "esewa"
-  | "esewa_intent"
   | "khalti"
   | "nps"
   | "connectips"

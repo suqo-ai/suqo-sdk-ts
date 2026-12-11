@@ -40,8 +40,8 @@ const BASE = "https://test-be.suqo.ai/api/v1/byop";
 const wirePaymentMethod = {
   company_id: "00000000-0000-0000-0000-000000000001",
   payment_type_id: PM_ID,
-  payment_type: "esewa_intent",
-  alias: "eSewa Intent",
+  payment_type: "esewa",
+  alias: "eSewa",
   logo: "https://cdn.example.com/esewa.png",
   order: 0,
   is_active: false,
@@ -53,8 +53,8 @@ const wirePaymentMethod = {
 const paymentMethod = {
   companyId: "00000000-0000-0000-0000-000000000001",
   paymentTypeId: PM_ID,
-  paymentType: "esewa_intent",
-  alias: "eSewa Intent",
+  paymentType: "esewa",
+  alias: "eSewa",
   logo: "https://cdn.example.com/esewa.png",
   order: 0,
   isActive: false,
@@ -280,7 +280,6 @@ describe("ByopResource", () => {
   });
 
   it.each<ByopCredentials>([
-    { paymentType: "esewa_intent", productCode: "EPAYTEST", merchantSecret: "s" },
     {
       paymentType: "connectips",
       merchantId: "m",

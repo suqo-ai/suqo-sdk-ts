@@ -30,7 +30,6 @@ await suqo.byop.replaceCredentials(esewa.paymentTypeId, {
   | Gateway (`paymentType`)       | Fields                                                                                              |
   | ----------------------------- | --------------------------------------------------------------------------------------------------- |
   | `esewa`                       | `productCode`, `merchantSecret`; optional `intentMerchantSecret` (your Intent access key — turns on eSewa mobile payments; left out, mobile buyers get the web form) |
-  | `esewa_intent` (deprecated)   | Retired by the API: saving credentials for it is a `ValidationError`. Use `esewa` with `intentMerchantSecret` |
   | `khalti`                      | `merchantSecret`                                                                                    |
   | `nps`                         | `merchantId`, `merchantName`, `apiUsername`, `apiPassword`, `merchantSecret`, `isWebhooksUrlSet: true` |
   | `connectips`                  | `merchantId`, `appId`, `appName`, `appPassword`, `pfx` (base64), `pfxPassword`, `isResponseUrlConfirmation: true` |
