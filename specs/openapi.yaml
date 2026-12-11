@@ -279,6 +279,119 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/v1/subscriptions/{id}/change-preview/:
+    post:
+      operationId: previewSubscriptionChange
+      tags: [Subscriptions]
+      summary: Preview a plan change
+      description: >
+        Show what moving the subscription to another price costs (upgrade)
+        or how many days it adds (downgrade). Changes nothing. Swagger's
+        operationId is `subscriptions_change_preview`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Subscription UUID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanChangeRequest' }
+            example: { name: "Pro custom", amount: "1500", interval_type: month, interval_count: 1 }
+      responses:
+        '200':
+          description: Plan change preview.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanChangeQuote' }
+        '400':
+          description: >
+            An inline field was sent with `pbp_id`, an inline field is missing,
+            the amount is under 50, or the interval is out of range or `one_time`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldError' }
+              example: { amount: ["Not allowed with pbp_id; the plan sets this."] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: >
+            Subscription not found, or `pbp_id` is not one of your active
+            prices (be-suqo answers "Price not found." for the latter).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetailError' }
+        '422':
+          description: >
+            The plan cannot be changed: same plan or inline price, expired,
+            unpaid, cancelled, target plan unavailable, or a plan change payment
+            is already pending.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetailError' }
+              example: { detail: "Resume the subscription before changing its plan." }
+
+  /api/v1/subscriptions/{id}/change/:
+    post:
+      operationId: changeSubscription
+      tags: [Subscriptions]
+      summary: Change a subscription's plan
+      description: >
+        Recalculate and apply a plan change. A downgrade or a free switch
+        applies now. An upgrade returns a checkout link; the plan switches
+        once the buyer pays, and the link expires after 30 minutes. If the
+        subscription is cancelled, expires or changes plan before the payment
+        settles, the link stops accepting payment, or a payment already taken
+        leaves the plan as it is. Swagger's operationId is `subscriptions_change`.
+
+        NOTE (write op): not auto-retryable until idempotency ships.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Subscription UUID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanChangeRequest' }
+            example: { name: "Pro custom", amount: "1500", interval_type: month, interval_count: 1 }
+      responses:
+        '200':
+          description: Plan change applied or awaiting payment.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanChangeResult' }
+        '400':
+          description: >
+            An inline field was sent with `pbp_id`, an inline field is missing,
+            the amount is under 50, or the interval is out of range or `one_time`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldError' }
+              example: { amount: ["Not allowed with pbp_id; the plan sets this."] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: >
+            Subscription not found, or `pbp_id` is not one of your active
+            prices (be-suqo answers "Price not found." for the latter).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetailError' }
+        '422':
+          description: >
+            The plan cannot be changed: same plan or inline price, expired,
+            unpaid, cancelled, target plan unavailable, or a plan change payment
+            is already pending.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetailError' }
+              example: { detail: "Resume the subscription before changing its plan." }
+
   /api/v1/subscriptions/{id}/:
     get:
       operationId: retrieveSubscription
@@ -2096,6 +2209,63 @@ components:
           type: [string, 'null']
           format: decimal
           description: As stored, two decimals ("1.5" reads back "1.50").
+
+    PlanChangeRequest:
+      type: object
+      description: >
+        Either `pbp_id` alone (one of your prices), or `name`, `amount`,
+        `interval_type` and `interval_count` together (an inline price with
+        no billing period behind it). Sending both is rejected. Moving onto
+        an inline price detaches the subscription from its product. VAT is
+        added to an inline amount from your account's VAT settings.
+      properties:
+        pbp_id: { type: [string, 'null'], description: Price the subscription moves to. }
+        name: { type: string, description: Inline price name. }
+        amount: { type: string, format: decimal, description: Inline price. Minimum 50. }
+        interval_type:
+          type: string
+          enum: [day, week, month, year]
+          description: Inline price billing cadence unit. `one_time` is not allowed.
+        interval_count:
+          type: integer
+          description: >
+            Inline price cadence multiplier. 1-1095 for `day`, 1-156 for
+            `week`, 1-36 for `month`, 1-3 for `year`.
+
+    PlanChangeQuote:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [upgrade, downgrade, lateral]
+          description: >
+            `lateral`: both prices cost the same per day, so nothing is owed
+            and the expiry stays.
+        basis:
+          type: string
+          enum: [last_payment, current_price]
+          description: >
+            Where the current daily rate came from. `current_price` means no
+            payment record was found, so today's price was used.
+        current_daily_rate:
+          type: string
+          description: >
+            Swagger types this as a string; be-suqo returns a Decimal through
+            DRF's JSON encoder, which may send a JSON number. The SDK accepts
+            either and returns a string.
+        new_daily_rate: { type: string, description: Same note as `current_daily_rate`. }
+        remaining_days: { type: integer }
+        amount_due: { type: integer, description: "Upgrade only, whole NPR, VAT already inside. Minimum 50." }
+        days_added: { type: integer }
+        new_expiry_date: { type: string, format: date }
+
+    PlanChangeResult:
+      allOf:
+        - $ref: '#/components/schemas/PlanChangeQuote'
+        - type: object
+          properties:
+            checkout_session_id: { type: [string, 'null'] }
+            checkout_url: { type: [string, 'null'] }
 
     DetailError:
       type: object

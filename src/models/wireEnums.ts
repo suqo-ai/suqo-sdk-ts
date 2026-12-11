@@ -11,7 +11,7 @@
  */
 
 // eslint-disable-next-line @typescript-eslint/ban-types
-type Loose = string & {};
+export type Loose = string & {};
 
 /** Billing cadence. `one_time` is a single purchase, not a cadence (no next billing date). */
 export type IntervalType = "day" | "week" | "month" | "year" | "one_time" | Loose;

@@ -7,7 +7,8 @@ import {
   deserializeSubscriptionPage,
   SubscriptionsResource,
 } from "../../src/resources/subscriptions.js";
-import { SuqoConfigError, ValidationError } from "../../src/errors/SuqoError.js";
+import { NotFoundError, ServerError, SuqoConfigError, ValidationError } from "../../src/errors/SuqoError.js";
+import type { PlanChangeParams } from "../../src/index.js";
 
 function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -308,6 +309,82 @@ describe("SubscriptionsResource", () => {
       subscription_id: "sub_1",
       next_billing_cycle: "2026-03-01",
     });
+  });
+
+  const wireDowngrade = {
+    type: "downgrade",
+    basis: "current_price",
+    current_daily_rate: "50.0000",
+    new_daily_rate: "33.3333",
+    remaining_days: 10,
+    amount_due: 0,
+    days_added: 5,
+    new_expiry_date: "2026-12-26",
+    checkout_session_id: null,
+    checkout_url: null,
+  };
+
+  it("change() posts pbp_id alone to /{id}/change/", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wireDowngrade));
+
+    await subscriptions().change("sub_1", { pbpId: "pbp_1" });
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect([url, JSON.parse(init?.body as string)]).toEqual([
+      "https://test-be.suqo.ai/api/v1/subscriptions/sub_1/change/",
+      { pbp_id: "pbp_1" },
+    ]);
+  });
+
+  it("change() decodes a downgrade that applied at once, with no checkout", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wireDowngrade));
+
+    const result = await subscriptions().change("sub_1", { pbpId: "pbp_1" });
+
+    expect([result.daysAdded, result.checkoutUrl]).toEqual([5, null]);
+  });
+
+  it("changePreview() URL-encodes the id", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wireDowngrade));
+
+    await subscriptions().changePreview("sub?1#a/b", { pbpId: "pbp_1" });
+
+    expect(fetch).toHaveBeenCalledWith(
+      "https://test-be.suqo.ai/api/v1/subscriptions/sub%3F1%23a%2Fb/change-preview/",
+      expect.anything(),
+    );
+  });
+
+  it("changePreview() rejects an empty id before any request", async () => {
+    const err = await subscriptions().changePreview("", { pbpId: "pbp_1" }).catch((e: unknown) => e);
+
+    expect([err instanceof SuqoConfigError, vi.mocked(fetch).mock.calls.length]).toEqual([true, 0]);
+  });
+
+  it("change() surfaces a 422 (plan can't change) as a ServerError with status 422", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ detail: "Resume the subscription before changing its plan." }, { status: 422 }),
+    );
+
+    const err = await subscriptions().change("sub_1", { pbpId: "pbp_1" }).catch((e: unknown) => e);
+
+    expect([err instanceof ServerError, (err as ServerError).status]).toEqual([true, 422]);
+  });
+
+  it("changePreview() surfaces an unknown pbpId as NotFoundError", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ detail: "Price not found." }, { status: 404 }));
+
+    const err = await subscriptions().changePreview("sub_1", { pbpId: "pbp_x" }).catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(NotFoundError);
+  });
+
+  it("PlanChangeParams refuses a pbpId mixed with inline fields at compile time", () => {
+    // @ts-expect-error — pbpId and the inline fields are mutually exclusive.
+    const mixed: PlanChangeParams = { pbpId: "pbp_1", name: "x", amount: "50", intervalType: "month", intervalCount: 1 };
+    // @ts-expect-error — one_time can't be a plan change target.
+    const oneTime: PlanChangeParams = { name: "x", amount: "50", intervalType: "one_time", intervalCount: 0 };
+    expect([mixed.pbpId, oneTime.name]).toEqual(["pbp_1", "x"]);
   });
 
   it("resume() posts to /{id}/resume/ with no body and returns the message", async () => {

@@ -6,6 +6,8 @@ import type {
   CreateSubscriptionParams,
   CreateSubscriptionResponse,
   MessageResponse,
+  PlanChangeParams,
+  PlanChangeQuote,
   UpdateBillingCycleParams,
 } from "../models/index.js";
 import { assertPathId } from "../utils/index.js";
@@ -52,6 +54,50 @@ interface WireSubscription {
   current_period_end: string | null;
   next_billing_cycle: string | null;
   created_at: string;
+}
+
+/**
+ * `openapi.yaml`'s `PlanChangeResult` (`PlanChangeQuote` on a preview, which omits the two checkout
+ * keys). The daily rates are typed as strings by Swagger, but be-suqo hands DRF a `Decimal`, which
+ * its JSON encoder may send as a number, so both are accepted.
+ */
+interface WirePlanChangeResult {
+  type: string;
+  basis: string;
+  current_daily_rate: string | number;
+  new_daily_rate: string | number;
+  remaining_days: number;
+  amount_due: number;
+  days_added: number;
+  new_expiry_date: string;
+  checkout_session_id?: string | null;
+  checkout_url?: string | null;
+}
+
+function deserializePlanChange(wire: WirePlanChangeResult): PlanChangeQuote {
+  return {
+    type: wire.type,
+    basis: wire.basis,
+    currentDailyRate: String(wire.current_daily_rate),
+    newDailyRate: String(wire.new_daily_rate),
+    remainingDays: wire.remaining_days,
+    amountDue: wire.amount_due,
+    daysAdded: wire.days_added,
+    newExpiryDate: wire.new_expiry_date,
+    checkoutSessionId: wire.checkout_session_id ?? null,
+    checkoutUrl: wire.checkout_url ?? null,
+  };
+}
+
+/** A {@link PlanChangeParams} → the wire body. Only one of the two shapes is sent. */
+function serializePlanChange(params: PlanChangeParams): Record<string, unknown> {
+  if (params.pbpId !== undefined) return { pbp_id: params.pbpId };
+  return {
+    name: params.name,
+    amount: params.amount,
+    interval_type: params.intervalType,
+    interval_count: params.intervalCount,
+  };
 }
 
 /** `openapi.yaml`'s `SubscriptionListEnvelope` — `PaginationEnvelope` plus the four extra counts. */
@@ -145,7 +191,7 @@ export function deserializeCreateSubscriptionResponse(
 /**
  * `client.subscriptions` (SDK-SPEC.md §5, §6, §7; `openapi.yaml` `listSubscriptions`/
  * `retrieveSubscription`/`createSubscription`/`cancelSubscription`/`updateBillingCycle`/
- * `resumeSubscription`/`renewSubscription`).
+ * `resumeSubscription`/`renewSubscription`/`previewSubscriptionChange`/`changeSubscription`).
  *
  * One-time purchases (a billing period whose `intervalType` is `one_time`) appear in `list()` but
  * can't be cancelled, resumed, rescheduled or renewed — those calls throw `ValidationError`.
@@ -276,6 +322,40 @@ export class SubscriptionsResource {
       method: "POST",
       path: `${SUBSCRIPTIONS_PATH}/${encodeURIComponent(id)}/resume`,
     });
+  }
+
+  /**
+   * Shows what moving a subscription onto another price would cost (an upgrade's `amountDue`) or
+   * how many days it adds (a downgrade's `daysAdded`). Changes nothing. A plan that can't change —
+   * same price, expired, unpaid, cancelled, target unavailable, or a plan-change payment already
+   * pending — answers 422, surfaced as a `ServerError` with `status` 422; an unknown `pbpId` is a
+   * `NotFoundError`. Not auto-retried (POST), though it changes nothing.
+   */
+  async changePreview(id: string, params: PlanChangeParams): Promise<PlanChangeQuote> {
+    assertPathId(id, "subscriptions.changePreview");
+    const wire = await this.#http.request<WirePlanChangeResult, unknown>({
+      method: "POST",
+      path: `${SUBSCRIPTIONS_PATH}/${encodeURIComponent(id)}/change-preview`,
+      body: serializePlanChange(params),
+    });
+    return deserializePlanChange(wire);
+  }
+
+  /**
+   * Moves a subscription onto another price. A downgrade or a free switch applies at once
+   * (`checkoutUrl` is `null`). An upgrade returns a `checkoutUrl` for the buyer; the plan switches
+   * once they pay, and the link expires after 30 minutes. Errors as for {@link changePreview}.
+   *
+   * Not auto-retryable — writes never retry until idempotency ships (SDK-SPEC.md §8, §12).
+   */
+  async change(id: string, params: PlanChangeParams): Promise<PlanChangeQuote> {
+    assertPathId(id, "subscriptions.change");
+    const wire = await this.#http.request<WirePlanChangeResult, unknown>({
+      method: "POST",
+      path: `${SUBSCRIPTIONS_PATH}/${encodeURIComponent(id)}/change`,
+      body: serializePlanChange(params),
+    });
+    return deserializePlanChange(wire);
   }
 
   /**

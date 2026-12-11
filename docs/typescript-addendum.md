@@ -137,6 +137,8 @@ suqo.subscriptions.create({ pbpId, returnUrl, customer })   // -> CreateSubscrip
 suqo.subscriptions.cancel(id)                               // -> MessageResponse
 suqo.subscriptions.resume(id)                               // -> MessageResponse
 suqo.subscriptions.renew(subscriptionId)                    // -> CheckoutSessionResponse
+suqo.subscriptions.changePreview(id, { pbpId } | { name, amount, intervalType, intervalCount }) // -> PlanChangeQuote
+suqo.subscriptions.change(id, { pbpId } | { name, amount, intervalType, intervalCount })        // -> PlanChangeQuote
 suqo.subscriptions.updateBillingCycle({ subscriptionId, nextBillingCycle }) // -> MessageResponse
 
 suqo.customers.list({ page?, pageSize? })                   // -> Page<Customer>

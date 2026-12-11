@@ -23,7 +23,7 @@ The SDK wraps exactly the documented API surface:
 | ---------------- | --------------------------------------------------------------------------------------------------- | --------------- |
 | Products         | `list`                                                                                              | Specified       |
 | Checkout sessions | `create`, `retrieve`                                                                               | Specified       |
-| Subscriptions    | `list`, `retrieve`, `create` (legacy), `cancel`, `resume`, `renew`, `updateBillingCycle`            | Specified       |
+| Subscriptions    | `list`, `retrieve`, `create` (legacy), `cancel`, `resume`, `renew`, `updateBillingCycle`, `changePreview`, `change` | Specified       |
 | Customers        | `list`, `retrieve`, `create`, `update`                                                              | Specified (§11) |
 | Webhooks         | `verify` (local, no HTTP); `list`, `create`, `retrieve`, `replace`, `update`, `delete`, `retrieveSecret`, `testDelivery` | Specified       |
 | Payouts          | `create`, `list`, `retrieve`                                                                        | Specified       |
@@ -129,6 +129,11 @@ client.subscriptions.renew(subscriptionId)
                  -> CheckoutSessionResponse   (POST /subscription/renew/, singular)
 client.subscriptions.updateBillingCycle({ subscriptionId, nextBillingCycle })
                  -> { message }
+client.subscriptions.changePreview(id, PlanChangeParams)
+                 -> PlanChangeQuote   (POST /subscriptions/{id}/change-preview/; changes nothing)
+client.subscriptions.change(id, PlanChangeParams)
+                 -> PlanChangeQuote   (POST /subscriptions/{id}/change/; an upgrade sets checkoutUrl)
+                    PlanChangeParams = { pbpId } | { name, amount, intervalType, intervalCount }
 
 client.customers.list({ page?, pageSize? })
                  -> paginated Customer list
@@ -270,6 +275,9 @@ never the status alone:
   answers the field-keyed `{ "code": "msg" }`, which is `fieldErrors.code`.
 - Bare list (400 on endpoints with no body to key on — cancel, resume, renew —
   and the duplicate-subscription error): `["msg", …]`.
+- `422` (plan change only — `changePreview`/`change` when the plan can't change):
+  `{ "detail": "msg" }`. No dedicated class yet: it lands on the default branch,
+  a `ServerError` with `status` 422 (same as the PHP SDK). Not retried — both are POSTs.
 - KYC 403: `{ "status_code": "KYC_INCOMPLETE" | "KYC_VERIFICATION_PENDING", "message": "…" }`, no `detail`.
 - Any other 403: `{ "detail": "msg" }` alone.
 - Not JSON at all (a proxy/WAF page, e.g. Cloudflare `error code: 1010`): not
@@ -314,7 +322,7 @@ misdirect a request — analogous to a syntax error in the integration.
     naturally idempotent → retry on `NetworkError`, `429` and `5xx`, with
     exponential backoff + jitter, bounded attempts.
   - **Writes** (every `POST`, `PATCH`, `PUT` and `DELETE` — `create` (incl. `payouts.create`), `sendOtp`, `cancel`,
-    `resume`, `renew`, `updateBillingCycle`, `update`, `replace`, `delete`,
+    `resume`, `renew`, `updateBillingCycle`, `changePreview`, `change`, `update`, `replace`, `delete`,
     `testDelivery`, `replaceCredentials`, `updateProcessingFee`) are **NOT retried** automatically. The API does not yet
     support idempotency keys, so a retried write could double-act (a retried
     `subscriptions.create` opens a second subscription and checkout). See §12

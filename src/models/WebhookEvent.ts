@@ -1,5 +1,5 @@
 import type { SubscriptionStatus } from "./Subscription.js";
-import type { IntervalType, KycStatus, VatType } from "./wireEnums.js";
+import type { IntervalType, KycStatus, Loose, VatType } from "./wireEnums.js";
 
 /**
  * The confirmed webhook event payload shapes, re-checked on 2026-11-19 against delivery samples
@@ -119,7 +119,7 @@ export type RenewalReminderType =
   | "expiry"
   | "after_three_days"
   | "after_seven_days"
-  | (string & {});
+  | Loose;
 
 /**
  * SUQO is sending one of its renewal reminders for a subscription, so you can run your own

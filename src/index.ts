@@ -96,6 +96,8 @@ export {
   type UpdateNotificationSettingsParams,
   type CreateSubscriptionParams,
   type CreateSubscriptionResponse,
+  type PlanChangeParams,
+  type PlanChangeQuote,
   type UpdateBillingCycleParams,
   type MessageResponse,
   type CheckoutSucceededEvent,

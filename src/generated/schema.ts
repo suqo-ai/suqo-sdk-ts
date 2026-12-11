@@ -113,6 +113,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/subscriptions/{id}/change-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a plan change
+         * @description Show what moving the subscription to another price costs (upgrade) or how many days it adds (downgrade). Changes nothing. Swagger's operationId is `subscriptions_change_preview`.
+         */
+        post: operations["previewSubscriptionChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/{id}/change/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a subscription's plan
+         * @description Recalculate and apply a plan change. A downgrade or a free switch applies now. An upgrade returns a checkout link; the plan switches once the buyer pays, and the link expires after 30 minutes. If the subscription is cancelled, expires or changes plan before the payment settles, the link stops accepting payment, or a payment already taken leaves the plan as it is. Swagger's operationId is `subscriptions_change`.
+         *     NOTE (write op): not auto-retryable until idempotency ships.
+         */
+        post: operations["changeSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/subscriptions/{id}/": {
         parameters: {
             query?: never;
@@ -1159,6 +1200,51 @@ export interface components {
              */
             processing_fee?: string | null;
         };
+        /** @description Either `pbp_id` alone (one of your prices), or `name`, `amount`, `interval_type` and `interval_count` together (an inline price with no billing period behind it). Sending both is rejected. Moving onto an inline price detaches the subscription from its product. VAT is added to an inline amount from your account's VAT settings. */
+        PlanChangeRequest: {
+            /** @description Price the subscription moves to. */
+            pbp_id?: string | null;
+            /** @description Inline price name. */
+            name?: string;
+            /**
+             * Format: decimal
+             * @description Inline price. Minimum 50.
+             */
+            amount?: string;
+            /**
+             * @description Inline price billing cadence unit. `one_time` is not allowed.
+             * @enum {string}
+             */
+            interval_type?: "day" | "week" | "month" | "year";
+            /** @description Inline price cadence multiplier. 1-1095 for `day`, 1-156 for `week`, 1-36 for `month`, 1-3 for `year`. */
+            interval_count?: number;
+        };
+        PlanChangeQuote: {
+            /**
+             * @description `lateral`: both prices cost the same per day, so nothing is owed and the expiry stays.
+             * @enum {string}
+             */
+            type?: "upgrade" | "downgrade" | "lateral";
+            /**
+             * @description Where the current daily rate came from. `current_price` means no payment record was found, so today's price was used.
+             * @enum {string}
+             */
+            basis?: "last_payment" | "current_price";
+            /** @description Swagger types this as a string; be-suqo returns a Decimal through DRF's JSON encoder, which may send a JSON number. The SDK accepts either and returns a string. */
+            current_daily_rate?: string;
+            /** @description Same note as `current_daily_rate`. */
+            new_daily_rate?: string;
+            remaining_days?: number;
+            /** @description Upgrade only, whole NPR, VAT already inside. Minimum 50. */
+            amount_due?: number;
+            days_added?: number;
+            /** Format: date */
+            new_expiry_date?: string;
+        };
+        PlanChangeResult: components["schemas"]["PlanChangeQuote"] & {
+            checkout_session_id?: string | null;
+            checkout_url?: string | null;
+        };
         /** @description General errors (auth, not-found). */
         DetailError: {
             detail?: string;
@@ -1589,6 +1675,158 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    previewSubscriptionChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Subscription UUID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Pro custom",
+                 *       "amount": "1500",
+                 *       "interval_type": "month",
+                 *       "interval_count": 1
+                 *     }
+                 */
+                "application/json": components["schemas"]["PlanChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Plan change preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanChangeQuote"];
+                };
+            };
+            /** @description An inline field was sent with `pbp_id`, an inline field is missing, the amount is under 50, or the interval is out of range or `one_time`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "amount": [
+                     *         "Not allowed with pbp_id; the plan sets this."
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Subscription not found, or `pbp_id` is not one of your active prices (be-suqo answers "Price not found." for the latter). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            /** @description The plan cannot be changed: same plan or inline price, expired, unpaid, cancelled, target plan unavailable, or a plan change payment is already pending. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "Resume the subscription before changing its plan."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+        };
+    };
+    changeSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Subscription UUID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Pro custom",
+                 *       "amount": "1500",
+                 *       "interval_type": "month",
+                 *       "interval_count": 1
+                 *     }
+                 */
+                "application/json": components["schemas"]["PlanChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Plan change applied or awaiting payment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanChangeResult"];
+                };
+            };
+            /** @description An inline field was sent with `pbp_id`, an inline field is missing, the amount is under 50, or the interval is out of range or `one_time`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "amount": [
+                     *         "Not allowed with pbp_id; the plan sets this."
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Subscription not found, or `pbp_id` is not one of your active prices (be-suqo answers "Price not found." for the latter). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            /** @description The plan cannot be changed: same plan or inline price, expired, unpaid, cancelled, target plan unavailable, or a plan change payment is already pending. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "Resume the subscription before changing its plan."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
         };
     };
     retrieveSubscription: {
