@@ -9,6 +9,13 @@ From 2.2.2 on, release-please writes each entry from the Conventional Commit mes
 since the last release (`feat:` → Added, `fix:` → Fixed, `feat!:` → a major). Edit the entry in
 the release PR before merging it if it needs more context than the commit titles give.
 
+## [2.4.0](https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.3.0...v2.4.0) (2026-12-11)
+
+
+### Added
+
+* sync /api/v1 — subscription plan change, subscription.renewal_reminder event, delivery_id; drop esewa_intent ([#67](https://github.com/suqo-ai/suqo-sdk-ts/issues/67)) ([8b7941b](https://github.com/suqo-ai/suqo-sdk-ts/commit/8b7941b61c4ec7ae057242a30e59e3ad3fa45fe8))
+
 ## [2.3.0](https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.2.1...v2.3.0) (2026-12-10)
 
 
