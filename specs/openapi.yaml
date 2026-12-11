@@ -1878,6 +1878,7 @@ components:
         - checkout.succeeded
         - checkout.failed
         - subscription.status_changed
+        - subscription.renewal_reminder
         - api_key.created
         - api_key.deleted
         - api_key.expiring_soon

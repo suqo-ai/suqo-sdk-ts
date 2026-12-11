@@ -24,6 +24,8 @@ import type {
   VerifySubSellerConsentParams,
   NotificationSettings,
   UpdateNotificationSettingsParams,
+  SubscriptionRenewalReminderEvent,
+  RenewalReminderType,
 } from "../src/index.js";
 
 describe("public export surface", () => {
@@ -94,6 +96,12 @@ describe("public export surface", () => {
       NotificationSettings?,
     ] = [];
     expect([typeof file, update.buyerSmsNotificationsEnabled, shapes]).toEqual(["object", false, []]);
+  });
+
+  it("exports the subscription.renewal_reminder event types from the package root", () => {
+    const slot: RenewalReminderType = "expiry";
+    const shapes: [SubscriptionRenewalReminderEvent?] = [];
+    expect([slot, shapes]).toEqual(["expiry", []]);
   });
 
   it("exports the pagination runtime helpers", () => {

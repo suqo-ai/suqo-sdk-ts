@@ -349,10 +349,14 @@ The helper MUST:
    timestamps to defeat replay.
 
 Event payloads (`checkout.succeeded`, `checkout.failed`,
-`subscription.status_changed`, and the `api_key.*` events — `api_key.created`,
+`subscription.status_changed`, `subscription.renewal_reminder`
+(`{ event, subscription_id, reminder_type, scheduled_at }`, typed from be-suqo
+source since Swagger documents no payload for it), and the `api_key.*` events — `api_key.created`,
 `api_key.deleted`, `api_key.expiring_soon`, `api_key.expired` — and
 `kyc.status_changed`) are documented
-as types. `amount` is a **decimal
+as types. Every delivery carries `delivery_id` (also the `X-SUQO-Delivery-Id`
+header, the same across retries); it is optional on the types for events whose
+deliveries predate it. `amount` is a **decimal
 string** — never parse to float. Note the test-delivery body differs (fields
 under `data`); the helper verifies signatures for it but callers should not use
 it to exercise payload parsing.

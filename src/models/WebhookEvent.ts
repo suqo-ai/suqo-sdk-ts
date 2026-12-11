@@ -5,7 +5,8 @@ import type { IntervalType, KycStatus, VatType } from "./wireEnums.js";
  * The confirmed webhook event payload shapes, re-checked on 2026-11-19 against delivery samples
  * captured and shared by the backend team for every event (checkout, renewal, status change and
  * all four `api_key.*` events). `kyc.status_changed` was checked against a delivery captured on dev
- * on 2026-12-10.
+ * on 2026-12-10. `subscription.renewal_reminder` is typed from be-suqo's source
+ * (`emit_renewal_reminder`), as Swagger lists the event name but documents no payload for it.
  *
  * Deliberately **snake_case**, unlike every other model in this SDK — `webhooks.verify()`
  * (Ticket 5) only checks the signature and returns a `boolean`; it never parses the body itself
@@ -62,6 +63,12 @@ interface CheckoutWebhookEventBase {
   amount: string;
   /** What the session charged, one entry per item. */
   line_items: CheckoutEventLineItem[];
+  /**
+   * The id this delivery was sent with, also in the `X-SUQO-Delivery-Id` header; the same on every
+   * retry of one event, so dedupe on it. Optional: deliveries sent before the API added it
+   * (2026-12-07) lack it. Not in Swagger's payload.
+   */
+  delivery_id?: string;
 }
 
 /** A successful checkout. `status` is always `"succeeded"` on this event — never anything else. */
@@ -92,6 +99,45 @@ export interface SubscriptionStatusChangedEvent {
   current_status: SubscriptionStatus;
   /** ISO 8601 timestamp. */
   changed_at: string;
+  /**
+   * The id this delivery was sent with, also in the `X-SUQO-Delivery-Id` header; the same on every
+   * retry of one event, so dedupe on it. Optional: deliveries sent before the API added it
+   * (2026-12-07) lack it. Not in Swagger's payload.
+   */
+  delivery_id?: string;
+}
+
+/**
+ * Which reminder slot a `subscription.renewal_reminder` was sent for. `before_early` and
+ * `before_two_days` are the two slots ahead of the due date (the lead times are your configured
+ * offsets, whatever the names say), `expiry` is the due date itself, and the `after_*` slots
+ * follow it. Any other string decodes too, so a slot the API adds later needs no SDK release.
+ */
+export type RenewalReminderType =
+  | "before_early"
+  | "before_two_days"
+  | "expiry"
+  | "after_three_days"
+  | "after_seven_days"
+  | (string & {});
+
+/**
+ * SUQO is sending one of its renewal reminders for a subscription, so you can run your own
+ * reminder flow or log when each one went out. Sent once per reminder, whether or not SUQO's own
+ * SMS or email to the buyer succeeds. At-least-once: dedupe on (`subscription_id`, `reminder_type`).
+ */
+export interface SubscriptionRenewalReminderEvent {
+  event: "subscription.renewal_reminder";
+  subscription_id: string;
+  reminder_type: RenewalReminderType;
+  /** `YYYY-MM-DD`, date-only: the calendar day the reminder was scheduled for. */
+  scheduled_at: string;
+  /**
+   * The id this delivery was sent with, also in the `X-SUQO-Delivery-Id` header; the same on every
+   * retry of one event, so dedupe on it. Optional: deliveries sent before the API added it
+   * (2026-12-07) lack it. Not in Swagger's payload.
+   */
+  delivery_id?: string;
 }
 
 /** Fields shared by every API-key-related webhook event — separate base, no `subscription_id`. */
@@ -108,6 +154,12 @@ interface ApiKeyWebhookEventBase {
   expires_at: string | null;
   /** ISO 8601 timestamp. */
   created_at: string;
+  /**
+   * The id this delivery was sent with, also in the `X-SUQO-Delivery-Id` header; the same on every
+   * retry of one event, so dedupe on it. Optional: deliveries sent before the API added it
+   * (2026-12-07) lack it. Not in Swagger's payload.
+   */
+  delivery_id?: string;
 }
 
 /** A new API key was created. */
@@ -146,7 +198,10 @@ export interface KycStatusChangedEvent {
   rejection_reason: string | null;
   /** ISO 8601 timestamp. */
   changed_at: string;
-  /** The id this delivery was sent with, also in the `X-SUQO-Delivery-Id` header. Not in Swagger's payload. */
+  /**
+   * The id this delivery was sent with, also in the `X-SUQO-Delivery-Id` header; the same on every
+   * retry of one event. Not in Swagger's payload.
+   */
   delivery_id: string;
 }
 
@@ -159,6 +214,7 @@ export type WebhookEvent =
   | CheckoutSucceededEvent
   | CheckoutFailedEvent
   | SubscriptionStatusChangedEvent
+  | SubscriptionRenewalReminderEvent
   | ApiKeyCreatedEvent
   | ApiKeyDeletedEvent
   | ApiKeyExpiredEvent
@@ -172,5 +228,6 @@ export type WebhookEvent =
  */
 export type WebhookEventType = WebhookEvent["event"];
 // → "checkout.succeeded" | "checkout.failed" | "subscription.status_changed"
+//   | "subscription.renewal_reminder"
 //   | "api_key.created" | "api_key.deleted" | "api_key.expired" | "api_key.expiring_soon"
 //   | "kyc.status_changed"

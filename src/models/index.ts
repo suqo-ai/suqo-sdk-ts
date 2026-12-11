@@ -66,6 +66,8 @@ export type {
   CheckoutSucceededEvent,
   CheckoutFailedEvent,
   SubscriptionStatusChangedEvent,
+  SubscriptionRenewalReminderEvent,
+  RenewalReminderType,
   ApiKeyCreatedEvent,
   ApiKeyDeletedEvent,
   ApiKeyExpiredEvent,

@@ -992,7 +992,7 @@ export interface components {
             business_name?: string;
         };
         /** @enum {string} */
-        WebhookEventName: "checkout.succeeded" | "checkout.failed" | "subscription.status_changed" | "api_key.created" | "api_key.deleted" | "api_key.expiring_soon" | "api_key.expired" | "kyc.status_changed";
+        WebhookEventName: "checkout.succeeded" | "checkout.failed" | "subscription.status_changed" | "subscription.renewal_reminder" | "api_key.created" | "api_key.deleted" | "api_key.expiring_soon" | "api_key.expired" | "kyc.status_changed";
         Webhook: {
             /** @description `whk_…` */
             id?: string;
