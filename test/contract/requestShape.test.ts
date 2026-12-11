@@ -72,6 +72,29 @@ describe("contract: outgoing request shape", () => {
       );
     });
 
+    it("subscriptions.changePreview(id, { pbpId }) sends pbp_id alone", async () => {
+      await client().subscriptions.changePreview("30b0af58-c8bc-4f79-9917-51208b73a0ed", { pbpId: "pbp_dd4876956363ad3" });
+      expect(getLastRequest()?.url).toBe(
+        "https://test-be.suqo.ai/api/v1/subscriptions/30b0af58-c8bc-4f79-9917-51208b73a0ed/change-preview/",
+      );
+      expect(getLastRequest()?.body).toEqual({ pbp_id: "pbp_dd4876956363ad3" });
+    });
+
+    it("subscriptions.change(id, inline) sends the four inline fields snake_case", async () => {
+      await client().subscriptions.change("30b0af58-c8bc-4f79-9917-51208b73a0ed", {
+        name: "Pro custom",
+        amount: "1500",
+        intervalType: "month",
+        intervalCount: 1,
+      });
+      expect(getLastRequest()?.body).toEqual({
+        name: "Pro custom",
+        amount: "1500",
+        interval_type: "month",
+        interval_count: 1,
+      });
+    });
+
     it("customers.list()", async () => {
       await client().customers.list();
       expect(getLastRequest()?.url).toBe("https://test-be.suqo.ai/api/v1/customers/");

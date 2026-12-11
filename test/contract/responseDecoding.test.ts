@@ -101,6 +101,30 @@ describe("contract: response decoding", () => {
     expect(result.message).toBe("Subscription resumed.");
   });
 
+  it("subscriptions.changePreview() decodes PlanChangeQuote, a numeric daily rate as a string and no checkout as null", async () => {
+    const quote = await client().subscriptions.changePreview("30b0af58-c8bc-4f79-9917-51208b73a0ed", { pbpId: "pbp_1" });
+    expect(quote).toEqual({
+      type: "upgrade",
+      basis: "last_payment",
+      currentDailyRate: "33.3333",
+      newDailyRate: "50",
+      remainingDays: 12,
+      amountDue: 200,
+      daysAdded: 0,
+      newExpiryDate: "2026-12-23",
+      checkoutSessionId: null,
+      checkoutUrl: null,
+    });
+  });
+
+  it("subscriptions.change() decodes an upgrade's checkout link", async () => {
+    const result = await client().subscriptions.change("30b0af58-c8bc-4f79-9917-51208b73a0ed", { pbpId: "pbp_1" });
+    expect([result.checkoutSessionId, result.checkoutUrl]).toEqual([
+      "cks_3n9k2xQ7m",
+      "https://test.suqo.ai/checkout/cks_3n9k2xQ7m",
+    ]);
+  });
+
   it("customers.list() decodes into camelCase Customer objects, id kept as a string (bug #42)", async () => {
     const page = await client().customers.list();
     const customer = page.results[0];

@@ -298,6 +298,38 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ message: "Billing cycle updated." });
   }),
 
+  // Shapes from be-suqo's swagger (PlanChangeQuote/PlanChangeResult). The daily rates come as JSON
+  // numbers here on purpose: DRF's encoder may send a Decimal that way, whatever Swagger says.
+  http.post(`${SANDBOX_BASE_URL}/api/v1/subscriptions/:id/change-preview/`, async ({ request }) => {
+    await capture(request);
+    return HttpResponse.json({
+      type: "upgrade",
+      basis: "last_payment",
+      current_daily_rate: 33.3333,
+      new_daily_rate: 50.0,
+      remaining_days: 12,
+      amount_due: 200,
+      days_added: 0,
+      new_expiry_date: "2026-12-23",
+    });
+  }),
+
+  http.post(`${SANDBOX_BASE_URL}/api/v1/subscriptions/:id/change/`, async ({ request }) => {
+    await capture(request);
+    return HttpResponse.json({
+      type: "upgrade",
+      basis: "last_payment",
+      current_daily_rate: "33.3333",
+      new_daily_rate: "50.0000",
+      remaining_days: 12,
+      amount_due: 200,
+      days_added: 0,
+      new_expiry_date: "2026-12-23",
+      checkout_session_id: "cks_3n9k2xQ7m",
+      checkout_url: "https://test.suqo.ai/checkout/cks_3n9k2xQ7m",
+    });
+  }),
+
   http.post(`${SANDBOX_BASE_URL}/api/v1/subscriptions/:id/resume/`, async ({ request }) => {
     await capture(request);
     return HttpResponse.json({ message: "Subscription resumed." });

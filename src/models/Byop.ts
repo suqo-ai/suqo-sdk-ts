@@ -14,7 +14,7 @@ export interface PaymentMethod {
   /** The id `byop.replaceCredentials()` and `byop.updateProcessingFee()` take. A UUID. */
   paymentTypeId: string;
   /**
-   * The gateway, e.g. `"esewa"`, `"esewa_intent"`, `"khalti"`, `"nps"`, `"connectips"`,
+   * The gateway, e.g. `"esewa"`, `"khalti"`, `"nps"`, `"connectips"`,
    * `"fonepay-checkout"`, or any other string: a gateway the API adds later still decodes.
    */
   paymentType: PaymentType;
@@ -55,19 +55,6 @@ export type ByopCredentials =
        * method. Left out (or `""`), a mobile buyer gets eSewa's web form.
        */
       intentMerchantSecret?: string;
-    }
-  | {
-      /**
-       * Retired by the API (2026-11-26): eSewa mobile payments now run on the `esewa` method with
-       * `intentMerchantSecret`, and saving credentials for an `esewa_intent` method is refused
-       * (`ValidationError`, "This payment method is not available."). Kept so existing code still
-       * compiles; it will be removed in the next major.
-       *
-       * @deprecated Use `paymentType: "esewa"` with `intentMerchantSecret`.
-       */
-      paymentType: "esewa_intent";
-      productCode: string;
-      merchantSecret: string;
     }
   | { paymentType: "khalti"; merchantSecret: string }
   | {

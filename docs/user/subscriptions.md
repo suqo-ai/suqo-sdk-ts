@@ -89,6 +89,31 @@ await suqo.subscriptions.resume(subscriptionId);
 
 Undoes a scheduled cancellation and returns the subscription to `active`; an already-active one is returned unchanged. Once a subscription is `cancelled` there's nothing to resume — [renew](#renewing) it instead.
 
+## Changing the plan
+
+Move a paid, active subscription onto another price. Preview first: `changePreview()` changes nothing.
+
+```ts
+const quote = await suqo.subscriptions.changePreview(subscriptionId, { pbpId: "pbp_…" });
+quote.type;      // "upgrade" | "downgrade" | "lateral"
+quote.amountDue; // whole NPR, VAT inside; non-zero only on an upgrade (then at least 50)
+quote.daysAdded; // a downgrade's extra days
+
+const result = await suqo.subscriptions.change(subscriptionId, { pbpId: "pbp_…" });
+if (result.checkoutUrl) {
+  // An upgrade: send the buyer here. The plan switches once they pay; the link expires in 30 minutes.
+}
+```
+
+The target is either one of your prices (`{ pbpId }`) or a price you set here (`{ name, amount, intervalType, intervalCount }`), never both. `intervalType` is `day`, `week`, `month` or `year`, and `amount` is a decimal string, at least 50. Moving onto your own price detaches the subscription from its product, and VAT is added to `amount` from your account's VAT settings.
+
+Both calls return a `PlanChangeQuote`: `type`, `basis` (`last_payment`, or `current_price` when no payment was found), `currentDailyRate` and `newDailyRate` (decimal strings), `remainingDays`, `amountDue`, `daysAdded`, `newExpiryDate` (`YYYY-MM-DD`), and `checkoutSessionId`/`checkoutUrl`. Those last two are set only by `change()` on an upgrade; they're `null` on a preview and whenever the change applied at once.
+
+- A downgrade, or a switch that costs nothing (`lateral`, or an upgrade under half a rupee), applies at once.
+- If the subscription is cancelled, expires or changes plan before the upgrade is paid, the link stops accepting payment, or a payment already taken leaves the plan as it is.
+- A plan that can't change (same price, expired, unpaid, cancelled, target unavailable, or a plan-change payment already pending) answers **422**. The SDK surfaces that as a `ServerError` whose `status` is `422`; the reason is in `message`.
+- A `pbpId` that isn't one of your active prices throws `NotFoundError`; a mixed or incomplete target throws `ValidationError`.
+
 ## Renewing
 
 ```ts
@@ -127,4 +152,4 @@ Every field on `Subscription.product` (`productId`, `name`, `planName`, `pbpId`,
 
 ## Retries
 
-None of the write methods above (`create`, `cancel`, `updateBillingCycle`, `resume`, `renew`) are automatically retried on failure — see [`docs/user/errors.md`](errors.md#writes-arent-automatically-retried) and [`docs/user/idempotency.md`](idempotency.md) for why, and what changes once the backend supports idempotency keys.
+None of the write methods above (`create`, `cancel`, `updateBillingCycle`, `resume`, `renew`, `change`) are automatically retried on failure — see [`docs/user/errors.md`](errors.md#writes-arent-automatically-retried) and [`docs/user/idempotency.md`](idempotency.md) for why, and what changes once the backend supports idempotency keys.

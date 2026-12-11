@@ -1,5 +1,6 @@
 /**
- * The subscription lifecycle: create, list, cancel, change the billing date, and resume.
+ * The subscription lifecycle: create, list, cancel, change the billing date, resume, and move a
+ * subscription onto another price (preview, then change).
  *
  * `subscriptions.create()` is legacy — still supported, but new integrations should collect
  * payment with `checkoutSessions.create()` (see `checkout-session.ts`).
@@ -12,6 +13,10 @@
  *
  * None of `create`/`cancel`/`updateBillingCycle`/`resume` are automatically retried on failure —
  * writes never retry until idempotency ships (SDK-SPEC.md §8, §12).
+ *
+ * Plan change: set `SUQO_SUBSCRIPTION_ID` and `SUQO_TARGET_PBP_ID` to preview moving that (paid,
+ * active) subscription onto that price; the preview changes nothing. Add `SUQO_CHANGE_PLAN=apply`
+ * to make the change for real: a downgrade applies at once, an upgrade prints a checkout link.
  *
  * Run with a sandbox key — either inline, or via a .env file (see examples/README.md):
  *   SUQO_API_KEY=su_test_key_... npx tsx examples/subscriptions.ts
@@ -76,7 +81,30 @@ export async function resumeSubscription(subscriptionId: string): Promise<void> 
   console.log(result.message);
 }
 
+/**
+ * Previews moving a subscription onto another price, then, only when `apply` is true, makes the
+ * change. A plan that can't change (same price, unpaid, cancelled, …) answers 422, which surfaces
+ * as a `ServerError` with `status` 422.
+ */
+export async function changePlan(subscriptionId: string, pbpId: string, apply: boolean): Promise<void> {
+  const quote = await suqo.subscriptions.changePreview(subscriptionId, { pbpId });
+  console.log(
+    `${quote.type}: ${quote.amountDue} NPR due, ${quote.daysAdded} day(s) added, new expiry ${quote.newExpiryDate}`,
+  );
+  if (!apply) return;
+
+  const result = await suqo.subscriptions.change(subscriptionId, { pbpId });
+  console.log(result.checkoutUrl ? `Send the buyer here to pay: ${result.checkoutUrl}` : "Plan changed.");
+}
+
 async function main(): Promise<void> {
+  const changeSubscriptionId = process.env.SUQO_SUBSCRIPTION_ID;
+  const targetPbpId = process.env.SUQO_TARGET_PBP_ID;
+  if (changeSubscriptionId && targetPbpId) {
+    await changePlan(changeSubscriptionId, targetPbpId, process.env.SUQO_CHANGE_PLAN === "apply");
+    return;
+  }
+
   const page = await suqo.products.list();
   const billingPeriod = page.results[0]?.plan[0]?.billingPeriods[0];
   if (!billingPeriod) {

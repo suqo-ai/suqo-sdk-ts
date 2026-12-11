@@ -64,6 +64,7 @@ effects, so read the script's header first:
 | `SUQO_SUB_SELLER_ID` + `SUQO_BUYER_EMAIL` / `SUQO_BUYER_SMS` (`on`/`off`) | `sub-sellers.ts` | Turns buyer email/SMS on or off for your sales of that business |
 | `BYOP_PAYMENT_METHOD_ID` + `BYOP_FEE` | `byop.ts` | Sets that method's processing fee (`clear` removes it) |
 | `BYOP_ESEWA_METHOD_ID` + `ESEWA_PRODUCT_CODE` + `ESEWA_SECRET` (+ `ESEWA_INTENT_SECRET`) | `byop.ts` | **Replaces** your eSewa credentials and emails your company address |
+| `SUQO_SUBSCRIPTION_ID` + `SUQO_TARGET_PBP_ID` + `SUQO_CHANGE_PLAN=apply` | `subscriptions.ts` | Moves that subscription onto that price: a downgrade applies at once, an upgrade opens a checkout for the buyer. Without `SUQO_CHANGE_PLAN=apply` it only previews, which changes nothing |
 | `SUQO_WEBHOOK_ID` | `verify-webhook.ts` | Queues a signed test delivery to that webhook's endpoint |
 
 Files you upload must have an extension that matches their content (`.pdf`, `.png`, `.jpg`,
@@ -76,7 +77,7 @@ Files you upload must have an extension that matches their content (`.pdf`, `.pn
 | [`quickstart.ts`](quickstart.ts)             | The full flow: list products → open a checkout session → verify its webhook. Start here.  |
 | [`checkout-session.ts`](checkout-session.ts) | `checkoutSessions.create`/`retrieve`, and handling the rate limit.                        |
 | [`list-products.ts`](list-products.ts)       | Browsing the catalog — works pre-KYC.                                                     |
-| [`subscriptions.ts`](subscriptions.ts)       | `create` (legacy)/`cancel`/`updateBillingCycle`/`resume`.                                 |
+| [`subscriptions.ts`](subscriptions.ts)       | `create` (legacy)/`cancel`/`updateBillingCycle`/`resume`; `changePreview`/`change` when `SUQO_SUBSCRIPTION_ID`/`SUQO_TARGET_PBP_ID` are set. |
 | [`byop.ts`](byop.ts)                         | `byop.listPaymentMethods`; `updateProcessingFee` when `BYOP_PAYMENT_METHOD_ID`/`BYOP_FEE` are set; `replaceCredentials` for eSewa (with the optional `intentMerchantSecret`) when `BYOP_ESEWA_METHOD_ID`/`ESEWA_PRODUCT_CODE`/`ESEWA_SECRET` are set. |
 | [`list-customers.ts`](list-customers.ts)     | `list`/`retrieve` — read-only (doesn't exercise `create`/`update`).                       |
 | [`list-payouts.ts`](list-payouts.ts)         | `list`/`retrieve` — read-only.                                                            |

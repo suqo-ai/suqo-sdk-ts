@@ -23,7 +23,7 @@ The SDK wraps exactly the documented API surface:
 | ---------------- | --------------------------------------------------------------------------------------------------- | --------------- |
 | Products         | `list`                                                                                              | Specified       |
 | Checkout sessions | `create`, `retrieve`                                                                               | Specified       |
-| Subscriptions    | `list`, `retrieve`, `create` (legacy), `cancel`, `resume`, `renew`, `updateBillingCycle`            | Specified       |
+| Subscriptions    | `list`, `retrieve`, `create` (legacy), `cancel`, `resume`, `renew`, `updateBillingCycle`, `changePreview`, `change` | Specified       |
 | Customers        | `list`, `retrieve`, `create`, `update`                                                              | Specified (§11) |
 | Webhooks         | `verify` (local, no HTTP); `list`, `create`, `retrieve`, `replace`, `update`, `delete`, `retrieveSecret`, `testDelivery` | Specified       |
 | Payouts          | `create`, `list`, `retrieve`                                                                        | Specified       |
@@ -129,6 +129,11 @@ client.subscriptions.renew(subscriptionId)
                  -> CheckoutSessionResponse   (POST /subscription/renew/, singular)
 client.subscriptions.updateBillingCycle({ subscriptionId, nextBillingCycle })
                  -> { message }
+client.subscriptions.changePreview(id, PlanChangeParams)
+                 -> PlanChangeQuote   (POST /subscriptions/{id}/change-preview/; changes nothing)
+client.subscriptions.change(id, PlanChangeParams)
+                 -> PlanChangeQuote   (POST /subscriptions/{id}/change/; an upgrade sets checkoutUrl)
+                    PlanChangeParams = { pbpId } | { name, amount, intervalType, intervalCount }
 
 client.customers.list({ page?, pageSize? })
                  -> paginated Customer list
@@ -270,6 +275,9 @@ never the status alone:
   answers the field-keyed `{ "code": "msg" }`, which is `fieldErrors.code`.
 - Bare list (400 on endpoints with no body to key on — cancel, resume, renew —
   and the duplicate-subscription error): `["msg", …]`.
+- `422` (plan change only — `changePreview`/`change` when the plan can't change):
+  `{ "detail": "msg" }`. No dedicated class yet: it lands on the default branch,
+  a `ServerError` with `status` 422 (same as the PHP SDK). Not retried — both are POSTs.
 - KYC 403: `{ "status_code": "KYC_INCOMPLETE" | "KYC_VERIFICATION_PENDING", "message": "…" }`, no `detail`.
 - Any other 403: `{ "detail": "msg" }` alone.
 - Not JSON at all (a proxy/WAF page, e.g. Cloudflare `error code: 1010`): not
@@ -314,7 +322,7 @@ misdirect a request — analogous to a syntax error in the integration.
     naturally idempotent → retry on `NetworkError`, `429` and `5xx`, with
     exponential backoff + jitter, bounded attempts.
   - **Writes** (every `POST`, `PATCH`, `PUT` and `DELETE` — `create` (incl. `payouts.create`), `sendOtp`, `cancel`,
-    `resume`, `renew`, `updateBillingCycle`, `update`, `replace`, `delete`,
+    `resume`, `renew`, `updateBillingCycle`, `changePreview`, `change`, `update`, `replace`, `delete`,
     `testDelivery`, `replaceCredentials`, `updateProcessingFee`) are **NOT retried** automatically. The API does not yet
     support idempotency keys, so a retried write could double-act (a retried
     `subscriptions.create` opens a second subscription and checkout). See §12
@@ -349,10 +357,14 @@ The helper MUST:
    timestamps to defeat replay.
 
 Event payloads (`checkout.succeeded`, `checkout.failed`,
-`subscription.status_changed`, and the `api_key.*` events — `api_key.created`,
+`subscription.status_changed`, `subscription.renewal_reminder`
+(`{ event, subscription_id, reminder_type, scheduled_at }`, typed from be-suqo
+source since Swagger documents no payload for it), and the `api_key.*` events — `api_key.created`,
 `api_key.deleted`, `api_key.expiring_soon`, `api_key.expired` — and
 `kyc.status_changed`) are documented
-as types. `amount` is a **decimal
+as types. Every delivery carries `delivery_id` (also the `X-SUQO-Delivery-Id`
+header, the same across retries); it is optional on the types for events whose
+deliveries predate it. `amount` is a **decimal
 string** — never parse to float. Note the test-delivery body differs (fields
 under `data`); the helper verifies signatures for it but callers should not use
 it to exercise payload parsing.
@@ -393,7 +405,11 @@ Rate limiting is enforced on `POST /checkout-sessions/`
 BYOP writes (`byop.replaceCredentials`, `byop.updateProcessingFee`; limit not published),
 on `subSellers.register`, `requestConsent` and `resubmitKyc` (one shared limit,
 10 an hour per account by default), on `subSellers.verifyConsent` (20 an hour
-per account by default, be-suqo `THROTTLE_RATE_SUB_SELLER_CONSENT`; not in Swagger), and on `webhooks.testDelivery` (10 a minute per account by default).
+per account by default, be-suqo `THROTTLE_RATE_SUB_SELLER_CONSENT`), on `webhooks.testDelivery` (10 a minute per account by default),
+on `subscriptions.renew` (shares the `checkoutSessions.create` bucket, 20 a minute per account; be-suqo
+scope `checkout_session`, not in Swagger), and on the bank-account OTP calls: `bankAccounts.sendOtp`
+(2 a minute, `THROTTLE_RATE_RESEND_OTP`) and `bankAccounts.update` (5 a minute, `THROTTLE_RATE_OTP_CONFIRM`).
+Figures not in Swagger are be-suqo defaults.
 Every other endpoint is unlimited. All are writes, so the rules below apply
 to each.
 

@@ -63,6 +63,7 @@ The event shapes:
 | `checkout.succeeded` | `session_id`, `amount` (decimal string), `status: "succeeded"`, `line_items` |
 | `checkout.failed` | `session_id`, `amount` (decimal string), `status: "failed"`, `line_items` |
 | `subscription.status_changed` | `subscription_id`, `previous_status`, `current_status`, `changed_at` |
+| `subscription.renewal_reminder` | `subscription_id`, `reminder_type` (`before_early`, `before_two_days`, `expiry`, `after_three_days`, `after_seven_days`), `scheduled_at` (`YYYY-MM-DD`). Sent once per reminder SUQO sends the buyer, whether or not its own SMS or email gets through, so you can run your own reminder flow. At-least-once: dedupe on `subscription_id` + `reminder_type`. |
 | `api_key.created` / `api_key.expired` / `api_key.expiring_soon` | `api_key_id`, `name`, `masked_key`, `expires_at` (`null` if the key never expires), `created_at` |
 | `api_key.deleted` | The same, plus `deleted_at` |
 | `kyc.status_changed` | `account_id`, `previous_status`, `current_status`, `rejection_reason` (`null` unless rejected), `changed_at`, `delivery_id`. See [sub-sellers](sub-sellers.md#kyc). |
@@ -100,7 +101,9 @@ The event shapes:
 - **`subscription_id`:** every line item carries its own — catalogue or partner-priced, new purchase or renewal, one per item in a multi-item checkout. Grant access by it. On `checkout.failed` it points to a placeholder subscription that never activates (usually reused if the buyer retries). Payments made before the API added the field don't have it.
 - **`checkout.failed`** is final — SUQO retries pending or transient failures internally and only sends it once the outcome is settled. The specific cause isn't in the payload.
 
-These shapes match delivery samples captured by the backend team on 2026-11-19.
+These shapes match delivery samples captured by the backend team on 2026-11-19. `subscription.renewal_reminder` has no captured sample yet; its type follows the API's source, as Swagger documents no payload for it.
+
+**`delivery_id`.** Every delivery now carries a `delivery_id`, the same value as the `X-SUQO-Delivery-Id` header and the same on every retry of one event, so dedupe on it. It is typed on every event: required on `kyc.status_changed` and `subscription.renewal_reminder`, optional on the rest, since deliveries sent before 2026-12-07 lack it.
 
 **These stay snake_case on purpose** — unlike every other model in this SDK. `verify()` only checks the signature; it never parses or transforms the body. Whatever `JSON.parse(rawBody)` gives you is exactly what's on the wire, snake_case included. Typing these as camelCase would describe a shape that doesn't actually exist at runtime.
 

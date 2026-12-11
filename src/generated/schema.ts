@@ -113,6 +113,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/subscriptions/{id}/change-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a plan change
+         * @description Show what moving the subscription to another price costs (upgrade) or how many days it adds (downgrade). Changes nothing. Swagger's operationId is `subscriptions_change_preview`.
+         */
+        post: operations["previewSubscriptionChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/{id}/change/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a subscription's plan
+         * @description Recalculate and apply a plan change. A downgrade or a free switch applies now. An upgrade returns a checkout link; the plan switches once the buyer pays, and the link expires after 30 minutes. If the subscription is cancelled, expires or changes plan before the payment settles, the link stops accepting payment, or a payment already taken leaves the plan as it is. Swagger's operationId is `subscriptions_change`.
+         *     NOTE (write op): not auto-retryable until idempotency ships.
+         */
+        post: operations["changeSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/subscriptions/{id}/": {
         parameters: {
             query?: never;
@@ -333,7 +374,7 @@ export interface paths {
         /**
          * Replace BYOP credentials
          * @description Replaces your own gateway credentials for one payment method. Send the full set every time; it replaces what is stored. Every field listed for the gateway is required and non-empty; unknown keys are refused; a checkbox that is false or missing fails with "Please confirm this before saving." (backend-confirmed 2026-11-20). Text and secret values are capped at 500 characters; files are base64 strings under 2.5 MB; a checkbox field must be `true`. Credentials are never returned: each save is checked in the background, read `is_verified` on the payment-method list. Replacing saved credentials emails the company address. Swagger's operationId is `byop_credentials_partial_update`; registered as `replace` in the SDK so `update` means a partial change on every resource (Naming Map 1.4).
-         *     Fields per gateway: esewa / esewa_intent `product_code`, `merchant_secret`; khalti `merchant_secret`; nps `merchant_id`, `merchant_name`, `api_username`, `api_password`, `merchant_secret`, `is_webhooks_url_set` (checkbox); connectips `merchant_id`, `app_id`, `app_name`, `app_password`, `pfx` (base64 file), `pfx_password`, `is_response_url_confirmation` (checkbox); fonepay-checkout `username`, `password`, `private_key` (base64 file), `terminal_id`.
+         *     Fields per gateway: esewa `product_code`, `merchant_secret`, optional `intent_merchant_secret`; khalti `merchant_secret`; nps `merchant_id`, `merchant_name`, `api_username`, `api_password`, `merchant_secret`, `is_webhooks_url_set` (checkbox); connectips `merchant_id`, `app_id`, `app_name`, `app_password`, `pfx` (base64 file), `pfx_password`, `is_response_url_confirmation` (checkbox); fonepay-checkout `username`, `password`, `private_key` (base64 file), `terminal_id`.
          *     NOTE (write op): not auto-retryable until idempotency ships.
          */
         patch: operations["replaceByopCredentials"];
@@ -992,7 +1033,7 @@ export interface components {
             business_name?: string;
         };
         /** @enum {string} */
-        WebhookEventName: "checkout.succeeded" | "checkout.failed" | "subscription.status_changed" | "api_key.created" | "api_key.deleted" | "api_key.expiring_soon" | "api_key.expired" | "kyc.status_changed";
+        WebhookEventName: "checkout.succeeded" | "checkout.failed" | "subscription.status_changed" | "subscription.renewal_reminder" | "api_key.created" | "api_key.deleted" | "api_key.expiring_soon" | "api_key.expired" | "kyc.status_changed";
         Webhook: {
             /** @description `whk_…` */
             id?: string;
@@ -1121,7 +1162,7 @@ export interface components {
              * @description The id the BYOP credentials and fee routes take.
              */
             payment_type_id: string;
-            /** @description Gateway, e.g. "esewa", "esewa_intent", "khalti", "nps", "connectips", "fonepay-checkout" (captured 2026-11-20; Swagger's credential list says "fonepay", an internal name — backend confirmed "fonepay-checkout" is correct). */
+            /** @description Gateway, e.g. "esewa", "khalti", "nps", "connectips", "fonepay-checkout" (captured 2026-11-20; Swagger's credential list says "fonepay", an internal name — backend confirmed "fonepay-checkout" is correct). */
             payment_type: string;
             alias?: string | null;
             logo?: string | null;
@@ -1158,6 +1199,51 @@ export interface components {
              * @description As stored, two decimals ("1.5" reads back "1.50").
              */
             processing_fee?: string | null;
+        };
+        /** @description Either `pbp_id` alone (one of your prices), or `name`, `amount`, `interval_type` and `interval_count` together (an inline price with no billing period behind it). Sending both is rejected. Moving onto an inline price detaches the subscription from its product. VAT is added to an inline amount from your account's VAT settings. */
+        PlanChangeRequest: {
+            /** @description Price the subscription moves to. */
+            pbp_id?: string | null;
+            /** @description Inline price name. */
+            name?: string;
+            /**
+             * Format: decimal
+             * @description Inline price. Minimum 50.
+             */
+            amount?: string;
+            /**
+             * @description Inline price billing cadence unit. `one_time` is not allowed.
+             * @enum {string}
+             */
+            interval_type?: "day" | "week" | "month" | "year";
+            /** @description Inline price cadence multiplier. 1-1095 for `day`, 1-156 for `week`, 1-36 for `month`, 1-3 for `year`. */
+            interval_count?: number;
+        };
+        PlanChangeQuote: {
+            /**
+             * @description `lateral`: both prices cost the same per day, so nothing is owed and the expiry stays.
+             * @enum {string}
+             */
+            type?: "upgrade" | "downgrade" | "lateral";
+            /**
+             * @description Where the current daily rate came from. `current_price` means no payment record was found, so today's price was used.
+             * @enum {string}
+             */
+            basis?: "last_payment" | "current_price";
+            /** @description Swagger types this as a string; be-suqo returns a Decimal through DRF's JSON encoder, which may send a JSON number. The SDK accepts either and returns a string. */
+            current_daily_rate?: string;
+            /** @description Same note as `current_daily_rate`. */
+            new_daily_rate?: string;
+            remaining_days?: number;
+            /** @description Upgrade only, whole NPR, VAT already inside. Minimum 50. */
+            amount_due?: number;
+            days_added?: number;
+            /** Format: date */
+            new_expiry_date?: string;
+        };
+        PlanChangeResult: components["schemas"]["PlanChangeQuote"] & {
+            checkout_session_id?: string | null;
+            checkout_url?: string | null;
         };
         /** @description General errors (auth, not-found). */
         DetailError: {
@@ -1591,6 +1677,158 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    previewSubscriptionChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Subscription UUID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Pro custom",
+                 *       "amount": "1500",
+                 *       "interval_type": "month",
+                 *       "interval_count": 1
+                 *     }
+                 */
+                "application/json": components["schemas"]["PlanChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Plan change preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanChangeQuote"];
+                };
+            };
+            /** @description An inline field was sent with `pbp_id`, an inline field is missing, the amount is under 50, or the interval is out of range or `one_time`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "amount": [
+                     *         "Not allowed with pbp_id; the plan sets this."
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Subscription not found, or `pbp_id` is not one of your active prices (be-suqo answers "Price not found." for the latter). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            /** @description The plan cannot be changed: same plan or inline price, expired, unpaid, cancelled, target plan unavailable, or a plan change payment is already pending. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "Resume the subscription before changing its plan."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+        };
+    };
+    changeSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Subscription UUID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Pro custom",
+                 *       "amount": "1500",
+                 *       "interval_type": "month",
+                 *       "interval_count": 1
+                 *     }
+                 */
+                "application/json": components["schemas"]["PlanChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Plan change applied or awaiting payment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanChangeResult"];
+                };
+            };
+            /** @description An inline field was sent with `pbp_id`, an inline field is missing, the amount is under 50, or the interval is out of range or `one_time`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "amount": [
+                     *         "Not allowed with pbp_id; the plan sets this."
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Subscription not found, or `pbp_id` is not one of your active prices (be-suqo answers "Price not found." for the latter). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            /** @description The plan cannot be changed: same plan or inline price, expired, unpaid, cancelled, target plan unavailable, or a plan change payment is already pending. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "Resume the subscription before changing its plan."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+        };
+    };
     retrieveSubscription: {
         parameters: {
             query?: never;
@@ -1643,6 +1881,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
         };
     };
     createCheckoutSession: {

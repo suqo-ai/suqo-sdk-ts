@@ -25,6 +25,8 @@ export type {
 export type {
   CreateSubscriptionParams,
   CreateSubscriptionResponse,
+  PlanChangeParams,
+  PlanChangeQuote,
   UpdateBillingCycleParams,
 } from "./subscriptionParams.js";
 export type { CreateCustomerParams, UpdateCustomerParams } from "./customerParams.js";
@@ -66,6 +68,8 @@ export type {
   CheckoutSucceededEvent,
   CheckoutFailedEvent,
   SubscriptionStatusChangedEvent,
+  SubscriptionRenewalReminderEvent,
+  RenewalReminderType,
   ApiKeyCreatedEvent,
   ApiKeyDeletedEvent,
   ApiKeyExpiredEvent,
