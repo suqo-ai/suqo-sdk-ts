@@ -91,7 +91,7 @@ const shop = suqo.withAccount(subSeller.id);
 - `KYC_RE_VERIFICATION`: rejected. `kyc.rejectionReason` says why, in plain text.
 - `KYC_INCOMPLETE`: details are missing.
 
-To hear about a change instead of polling `list()`, register a webhook for `kyc.status_changed`. It fires each time the KYC of your account or of a sub-seller you act for is submitted, approved or rejected. `account_id` says which business it is:
+To hear about a change instead of polling `list()`, register a webhook for `kyc.status_changed`. It fires each time the KYC of your account, or of a sub-seller whose KYC you submitted (through `register()` or `resubmitKyc()`), is submitted, approved or rejected. Other parents of the same business get nothing, and a KYC the business submits from its own dashboard reaches no parent. `account_id` says which business it is:
 
 ```ts
 await suqo.webhooks.create({ event: "kyc.status_changed", endpointUrl: "https://example.com/suqo/webhooks" });
@@ -111,7 +111,7 @@ await suqo.subSellers.resubmitKyc(subSeller.id, {
 });
 ```
 
-- **When it works.** Resubmitting only works while the status is `KYC_RE_VERIFICATION` or `KYC_INCOMPLETE`. Otherwise it throws `ValidationError`. On success the status moves back to `KYC_VERIFICATION_PENDING` for every parent.
+- **When it works.** Resubmitting only works while the status is `KYC_RE_VERIFICATION` or `KYC_INCOMPLETE`. Otherwise it throws `ValidationError`. On success the status moves back to `KYC_VERIFICATION_PENDING`, and from then on only your account gets that business's KYC notices and `kyc.status_changed` events.
 - **At least one field.** An empty `params` throws `SuqoConfigError` before any request.
 - **Not your sub-seller.** An id that isn't one of your active sub-sellers throws `NotFoundError`.
 

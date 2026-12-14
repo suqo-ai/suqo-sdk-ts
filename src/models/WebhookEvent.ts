@@ -185,7 +185,8 @@ export interface ApiKeyExpiringSoonEvent extends ApiKeyWebhookEventBase {
 }
 
 /**
- * The KYC of your own account, or of a sub-seller you act for, was submitted, approved or rejected.
+ * The KYC of your own account, or of a sub-seller whose KYC you submitted (through `subSellers.register()` or
+ * `subSellers.resubmitKyc()`), was submitted, approved or rejected. Other parents of that business don't get it.
  * Use `account_id` to tell which business it is (`SubSeller.id`, or your own account's id).
  */
 export interface KycStatusChangedEvent {
