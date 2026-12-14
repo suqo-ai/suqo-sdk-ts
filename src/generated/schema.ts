@@ -655,7 +655,7 @@ export interface paths {
         head?: never;
         /**
          * Resubmit a sub-seller's KYC
-         * @description Sends the KYC again, as `multipart/form-data`, for a sub-seller you act for. Only while its KYC is `KYC_RE_VERIFICATION` or `KYC_INCOMPLETE`; it then moves to `KYC_VERIFICATION_PENDING` for every parent. Send at least one field. Refused with the `Suqo-Account` header. Rate-limited, sharing the registration limit. Swagger operationId `sub-sellers_kyc_partial_update`.
+         * @description Sends the KYC again, as `multipart/form-data`, for a sub-seller you act for. Only while its KYC is `KYC_RE_VERIFICATION` or `KYC_INCOMPLETE`; it then moves to `KYC_VERIFICATION_PENDING`. Any active parent of the business can call this, and from then on only that parent receives the KYC notices and `kyc.status_changed` events. Send at least one field. Refused with the `Suqo-Account` header. Rate-limited, sharing the registration limit. Swagger operationId `sub-sellers_kyc_partial_update`.
          *     NOTE (write op): not auto-retried by the SDK.
          */
         patch: operations["resubmitSubSellerKyc"];
