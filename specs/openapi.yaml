@@ -72,8 +72,12 @@ tags:
   - name: SubSellers
     description: >
       Register the businesses your account acts for, or ask an existing SUQO business for consent,
-      and resubmit their KYC. Send a sub-seller's `id` as the `Suqo-Account` header to run any
-      other call as that business. These routes refuse the header themselves.
+      resubmit their KYC, and set your cut on their BYOP payments. Send a sub-seller's `id` as the
+      `Suqo-Account` header to run any other call as that business. These routes refuse the header
+      themselves.
+  - name: FeeInvoices
+    description: >
+      The monthly BYOP fee invoices on your sub-seller links — yours for your cut, and SUQO's.
   - name: NotificationSettings
     description: >
       Your buyer email/SMS override for the sub-seller selected by `Suqo-Account`.
@@ -249,6 +253,15 @@ paths:
                   value: { subscription_id: "Subscription '...' does not exist." }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422':
+          description: >
+            A plan change is scheduled for the current expiry
+            (`scheduled_change`); cancel it first. be-suqo
+            ExternalUpdateBillingCycleSerializer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetailError' }
+              example: { detail: "A plan change is already scheduled; cancel it first." }
 
   /api/v1/subscriptions/{id}/resume/:
     post:
@@ -286,7 +299,9 @@ paths:
       summary: Preview a plan change
       description: >
         Show what moving the subscription to another price costs (upgrade)
-        or how many days it adds (downgrade). Changes nothing. Swagger's
+        or how many days it adds (downgrade). Changes nothing. With
+        `proration_mode: next_billing_date` it shows what the booked switch
+        renews at (`renewal_amount`) and calculates nothing else. Swagger's
         operationId is `subscriptions_change_preview`.
       parameters:
         - name: id
@@ -306,14 +321,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PlanChangeQuote' }
-        '400':
-          description: >
-            An inline field was sent with `pbp_id`, an inline field is missing,
-            the amount is under 50, or the interval is out of range or `one_time`.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/FieldError' }
-              example: { amount: ["Not allowed with pbp_id; the plan sets this."] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
@@ -325,13 +332,25 @@ paths:
               schema: { $ref: '#/components/schemas/DetailError' }
         '422':
           description: >
-            The plan cannot be changed: same plan or inline price, expired,
-            unpaid, cancelled, target plan unavailable, or a plan change payment
-            is already pending.
+            A field is invalid, keyed on the field (`amount` under 50, an inline
+            field sent with `pbp_id`, a missing inline field, an out-of-range or
+            `one_time` interval, an unknown `proration_mode`). Otherwise the plan
+            cannot be changed: same plan or inline price, expired or expiring
+            within 30 minutes (`prorate_immediately`), unpaid, cancelled or set
+            to cancel, target plan unavailable, a plan change payment is already
+            pending, or a plan change is already scheduled. Field errors were a
+            400 until be-suqo #1725; the view now raises them as 422 too.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/DetailError' }
-              example: { detail: "Resume the subscription before changing its plan." }
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/DetailError' }
+                  - { $ref: '#/components/schemas/FieldError' }
+              examples:
+                refused:
+                  value: { detail: "Resume the subscription before changing its plan." }
+                field:
+                  value: { amount: ["Not allowed with pbp_id; the plan sets this."] }
 
   /api/v1/subscriptions/{id}/change/:
     post:
@@ -344,7 +363,12 @@ paths:
         once the buyer pays, and the link expires after 30 minutes. If the
         subscription is cancelled, expires or changes plan before the payment
         settles, the link stops accepting payment, or a payment already taken
-        leaves the plan as it is. Swagger's operationId is `subscriptions_change`.
+        leaves the plan as it is. With `proration_mode: next_billing_date`
+        nothing is charged: the change is booked for the current expiry and
+        shows on the subscription as `scheduled_change`. On a response that
+        opened a session, `reason`, `proration` and `plan_switch` describe it;
+        all three are null when no session was opened (a free switch).
+        Swagger's operationId is `subscriptions_change`.
 
         NOTE (write op): not auto-retryable until idempotency ships.
       parameters:
@@ -365,14 +389,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PlanChangeResult' }
-        '400':
-          description: >
-            An inline field was sent with `pbp_id`, an inline field is missing,
-            the amount is under 50, or the interval is out of range or `one_time`.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/FieldError' }
-              example: { amount: ["Not allowed with pbp_id; the plan sets this."] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
@@ -384,13 +400,63 @@ paths:
               schema: { $ref: '#/components/schemas/DetailError' }
         '422':
           description: >
-            The plan cannot be changed: same plan or inline price, expired,
-            unpaid, cancelled, target plan unavailable, or a plan change payment
-            is already pending.
+            A field is invalid, keyed on the field (`amount` under 50, an inline
+            field sent with `pbp_id`, a missing inline field, an out-of-range or
+            `one_time` interval, an unknown `proration_mode`). Otherwise the plan
+            cannot be changed: same plan or inline price, expired or expiring
+            within 30 minutes (`prorate_immediately`), unpaid, cancelled or set
+            to cancel, target plan unavailable, a plan change payment is already
+            pending, or a plan change is already scheduled. Field errors were a
+            400 until be-suqo #1725; the view now raises them as 422 too.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/DetailError' }
+                  - { $ref: '#/components/schemas/FieldError' }
+              examples:
+                refused:
+                  value: { detail: "Resume the subscription before changing its plan." }
+                field:
+                  value: { amount: ["Not allowed with pbp_id; the plan sets this."] }
+
+  /api/v1/subscriptions/{id}/scheduled-change/:
+    delete:
+      operationId: cancelSubscriptionScheduledChange
+      tags: [Subscriptions]
+      summary: Cancel a scheduled plan change
+      description: >
+        Withdraw a plan change booked with `proration_mode: next_billing_date`.
+        The subscription stays on its current plan and renews at its price;
+        open renewal checkouts are expired. Refused once a renewal was paid at
+        the new plan's price (`scheduled_change.locked`). be-suqo
+        ExternalScheduledPlanChangeView (#1725); Swagger's operationId is
+        `subscriptions_scheduled-change_delete`.
+
+        NOTE (write op): not auto-retryable until idempotency ships.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Subscription UUID.
+      responses:
+        '204':
+          description: Scheduled plan change cancelled. No body.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: The subscription is not on your account, or no plan change is scheduled.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DetailError' }
-              example: { detail: "Resume the subscription before changing its plan." }
+              example: { detail: "No plan change is scheduled." }
+        '422':
+          description: A renewal was already paid at the new plan's price.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetailError' }
+              example: { detail: "A renewal was already paid at the new plan's price, so the plan change can no longer be cancelled." }
 
   /api/v1/subscriptions/{id}/:
     get:
@@ -426,7 +492,10 @@ paths:
         subscriptions, reusing its customer and billing period (or inline item).
         Note the SINGULAR `subscription` in the path — that is the real route.
         A cancelled or archived subscription, or a paid one-time purchase,
-        cannot be renewed (bare-list 400).
+        cannot be renewed (bare-list 400). When the buyer's renewal credit
+        pays the whole renewal, no session is opened: a 200 with
+        `code: covered_by_credit` instead of the 201, and the subscription
+        renews by itself on `auto_renews_on`.
 
         NOTE (write op): not auto-retryable until idempotency ships.
       requestBody:
@@ -435,6 +504,11 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/RenewSubscriptionRequest' }
       responses:
+        '200':
+          description: Renewal fully covered by renewal credit; nothing to pay.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RenewalCoveredByCredit' }
         '201':
           description: Checkout session opened.
           content:
@@ -1362,6 +1436,94 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
 
+  /api/v1/sub-sellers/{public_id}/cut/:
+    parameters:
+      - name: public_id
+        in: path
+        required: true
+        schema: { type: string }
+        description: The sub-seller's `usr_…` id.
+    get:
+      operationId: retrieveSubSellerCut
+      tags: [SubSellers]
+      summary: Retrieve your cut on a sub-seller
+      description: >
+        Your cut on one active sub-seller's BYOP payments. Both fields null
+        when none is set. Refused with the `Suqo-Account` header; needs your
+        own KYC verified. be-suqo ExternalTenantCutView (#1725), which has no
+        Swagger docs of its own: drf_yasg documents it from the serializer.
+      responses:
+        '200':
+          description: The cut.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubSellerCut' }
+              example: { cut_type: percent, cut_value: "2.50" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SubSellerForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: updateSubSellerCut
+      tags: [SubSellers]
+      summary: Set your cut on a sub-seller
+      description: >
+        Sets or clears (both null) your cut on one active sub-seller's BYOP
+        payments. A full overwrite; PATCH is not allowed
+        (`http_method_names`). Refused with the `Suqo-Account` header; needs
+        your own KYC verified.
+
+        NOTE (write op): not auto-retried by the SDK.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSubSellerCutRequest' }
+            example: { cut_type: percent, cut_value: "2.50" }
+      responses:
+        '200':
+          description: The cut as saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubSellerCut' }
+        '400':
+          description: >
+            `cut_type` does not match the SUQO fee type (keyed `cut_type`), or a
+            lone type or value, a negative value, or a percent over 100 (keyed
+            `non_field_errors`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldError' }
+              examples:
+                type:
+                  value: { cut_type: ["Must match the SUQO fee type (percent)."] }
+                constraint:
+                  value: { non_field_errors: ["A percent cut_value must be at most 100."] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SubSellerForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/fee-invoices/:
+    get:
+      operationId: listFeeInvoices
+      tags: [FeeInvoices]
+      summary: List fee invoices
+      description: >
+        Fee invoices you issued for your cut, plus SUQO's on your sub-seller
+        links, newest period first. Paginated. Refused with the
+        `Suqo-Account` header; needs your own KYC verified. be-suqo
+        ExternalFeeInvoiceListView (#1725), no Swagger docs of its own.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of fee invoices.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeInvoiceListEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SubSellerForbidden' }
+
   /api/v1/configurations/notifications/:
     parameters:
       - $ref: '#/components/parameters/SuqoAccount'
@@ -1604,7 +1766,47 @@ components:
           type: [string, 'null']
           format: date-time
           description: The date the subscription bills next (same value as billing_cycle).
+        scheduled_change:
+          description: >
+            A plan change booked with `proration_mode: next_billing_date`, or
+            null. be-suqo ExternalSubscriptionReadSerializer.get_scheduled_change
+            (#1725).
+          oneOf:
+            - { $ref: '#/components/schemas/ScheduledPlanChange' }
+            - { type: 'null' }
+        credit_balance:
+          type: string
+          format: decimal
+          description: >
+            Renewal credit, two places ("0.00" when none). A downgrade whose
+            unused value exceeds the new price keeps the rest here; renewals
+            spend it automatically. Survives cancel and resume, lost when the
+            subscription expires or is finally cancelled, never refunded.
         created_at: { type: string, format: date-time }
+
+    ScheduledPlanChange:
+      type: object
+      required: [pbp_id, custom, effective_date, locked, created_at]
+      properties:
+        pbp_id: { type: [string, 'null'], description: Null for an inline (custom) price. }
+        custom:
+          description: The inline price it moves onto, or null when `pbp_id` is set.
+          oneOf:
+            - { $ref: '#/components/schemas/ScheduledPlanChangeCustom' }
+            - { type: 'null' }
+        effective_date: { type: string, format: date-time, description: The current expiry; the plan switches then. }
+        locked:
+          type: boolean
+          description: A renewal was paid at the new plan's price, so the change can no longer be cancelled.
+        created_at: { type: string, format: date-time }
+
+    ScheduledPlanChangeCustom:
+      type: object
+      properties:
+        name: { type: string }
+        amount: { type: string, format: decimal }
+        interval_type: { type: string }
+        interval_count: { type: integer }
 
     SubscriptionProduct:
       type: object
@@ -1932,6 +2134,62 @@ components:
         public_id: { type: string, description: "`cks_…` — also `session_id` on the checkout webhooks." }
         expires_at: { type: string, description: ISO 8601; may carry a +05:45 offset. }
         checkout_url: { type: string, format: uri }
+        reason: { $ref: '#/components/schemas/CheckoutSessionReason' }
+        proration:
+          oneOf:
+            - { $ref: '#/components/schemas/CheckoutSessionProration' }
+            - { type: 'null' }
+        plan_switch:
+          oneOf:
+            - { $ref: '#/components/schemas/PlanSwitch' }
+            - { type: 'null' }
+
+    CheckoutSessionReason:
+      type: [string, 'null']
+      enum: [new, renewal, plan_change, billing_fee, null]
+      description: >
+        Why the session was opened, worked out from its type and items
+        (be-suqo payment/checkout/utils.session_reason, #1725). Null only on a
+        `change/` response that opened no session (a free switch).
+
+    CheckoutSessionProration:
+      type: object
+      description: >
+        Plan-change sessions only: the quote the session was opened with. Null
+        for every other reason, and on a plan-change session opened before
+        be-suqo #1725. Decimals may arrive as JSON numbers.
+      properties:
+        type: { type: string, enum: [upgrade, downgrade, lateral] }
+        basis: { type: [string, 'null'], enum: [last_payment, current_price, null] }
+        current_daily_rate: { type: string, description: Decimal string. }
+        new_daily_rate: { type: string, description: Decimal string. }
+        remaining_days: { type: integer }
+        amount_due: { type: integer }
+        credit_added: { type: string, description: Decimal string, 2 places. }
+        days_added: { type: integer }
+        new_expiry_date: { type: string, format: date }
+
+    PlanSwitch:
+      type: object
+      description: Plan-change sessions only, the plan being left and the plan being bought.
+      properties:
+        old_plan: { $ref: '#/components/schemas/PlanSwitchPlan' }
+        new_plan: { $ref: '#/components/schemas/PlanSwitchPlan' }
+
+    PlanSwitchPlan:
+      type: object
+      properties:
+        pbp_id: { type: [string, 'null'], description: Null for an inline price. }
+        name: { type: [string, 'null'] }
+        price:
+          type: [integer, 'null']
+          description: >
+            One period at checkout today, whole NPR: offer applied, VAT
+            included. Swagger says integer; be-suqo subscriber/services/
+            plan_change.plan_summary sends null when the subscription's
+            metadata can't be priced.
+        interval_type: { type: string }
+        interval_count: { type: integer }
 
     CheckoutSession:
       type: object
@@ -1948,11 +2206,20 @@ components:
         is_expired: { type: boolean }
         session_type:
           type: string
-          enum: [subscription, billing]
+          enum: [subscription, billing, parent_invoice]
           description: >-
             Seen as `subscription` in captured GET responses (2026-11-19), on both a new purchase and a
-            renewal, so it does not tell the two apart. Nothing in the
-            response marks a renewal.
+            renewal, so it does not tell the two apart; `reason` does. `parent_invoice`: a
+            sub-seller paying its parent's fee invoice (be-suqo #1725).
+        reason: { $ref: '#/components/schemas/CheckoutSessionReason' }
+        proration:
+          oneOf:
+            - { $ref: '#/components/schemas/CheckoutSessionProration' }
+            - { type: 'null' }
+        plan_switch:
+          oneOf:
+            - { $ref: '#/components/schemas/PlanSwitch' }
+            - { type: 'null' }
 
     CheckoutLineItem:
       type: object
@@ -1981,6 +2248,15 @@ components:
           description: >-
             The subscription this line pays for, on every item (new purchase or renewal). Missing
             from Swagger; confirmed by backend (2026-11-20).
+        credit_balance:
+          type: string
+          format: decimal
+          description: Renewal items only, when the buyer has credit; the balance this checkout was opened with.
+        credit_applied: { type: string, format: decimal, description: With credit_balance, the credit this payment spends. }
+        payable_amount:
+          type: string
+          format: decimal
+          description: With credit_balance, what the buyer is charged, price and VAT less credit_applied.
 
     CheckoutSeller:
       type: object
@@ -2002,6 +2278,11 @@ components:
         - api_key.expiring_soon
         - api_key.expired
         - kyc.status_changed
+        - subscription.plan_changed
+        - subscription.scheduled_change_cancelled
+        - invoice.issued
+        - invoice.paid
+        - invoice.reminder
 
     Webhook:
       type: object
@@ -2223,8 +2504,18 @@ components:
         no billing period behind it). Sending both is rejected. Moving onto
         an inline price detaches the subscription from its product. VAT is
         added to an inline amount from your account's VAT settings.
+        `proration_mode` goes with either shape.
       properties:
         pbp_id: { type: [string, 'null'], description: Price the subscription moves to. }
+        proration_mode:
+          type: string
+          enum: [prorate_immediately, next_billing_date]
+          default: prorate_immediately
+          description: >
+            How the change is billed. Omitted = `prorate_immediately`: the
+            difference is worked out and paid now. `next_billing_date`: nothing
+            is paid now; the current plan runs to its expiry, then the plan
+            switches and the renewal is charged at the new price.
         name: { type: string, description: Inline price name. }
         amount: { type: string, format: decimal, description: Inline price. Minimum 50. }
         interval_type:
@@ -2239,7 +2530,13 @@ components:
 
     PlanChangeQuote:
       type: object
+      description: >
+        With `next_billing_date`, nothing is calculated now: `basis`, the daily
+        rates, `remaining_days` and `credit_added` are null and
+        `renewal_amount` is set.
       properties:
+        current_plan: { $ref: '#/components/schemas/PlanSwitchPlan' }
+        new_plan: { $ref: '#/components/schemas/PlanSwitchPlan' }
         type:
           type: string
           enum: [upgrade, downgrade, lateral]
@@ -2247,22 +2544,49 @@ components:
             `lateral`: both prices cost the same per day, so nothing is owed
             and the expiry stays.
         basis:
-          type: string
-          enum: [last_payment, current_price]
+          type: [string, 'null']
+          enum: [last_payment, current_price, null]
           description: >
             Where the current daily rate came from. `current_price` means no
-            payment record was found, so today's price was used.
+            payment record was found, so today's price was used. Null for
+            `next_billing_date`.
         current_daily_rate:
-          type: string
+          type: [string, 'null']
           description: >
             Swagger types this as a string; be-suqo returns a Decimal through
             DRF's JSON encoder, which may send a JSON number. The SDK accepts
-            either and returns a string.
-        new_daily_rate: { type: string, description: Same note as `current_daily_rate`. }
-        remaining_days: { type: integer }
-        amount_due: { type: integer, description: "Upgrade only, whole NPR, VAT already inside. Minimum 50." }
-        days_added: { type: integer }
+            either and returns a string. Null for `next_billing_date`.
+        new_daily_rate: { type: [string, 'null'], description: Same note as `current_daily_rate`. }
+        remaining_days: { type: [integer, 'null'], description: Null for `next_billing_date`. }
+        amount_due:
+          type: integer
+          description: "Upgrade only, whole NPR, VAT already inside. Minimum 50, but never more than one period of the new plan."
+        days_added:
+          type: integer
+          description: >
+            New expiry minus current expiry, in days. Can be negative: when more
+            time is left than one new period, or the unused value covers the new
+            price, the new plan starts today for one period.
+        credit_added:
+          type: [string, 'null']
+          description: >
+            Decimal string, 2 places: unused value above the new price, or the
+            surplus of an upgrade lifted to the NPR 50 minimum, kept as renewal
+            credit. `0.00` when none; null for `next_billing_date`.
         new_expiry_date: { type: string, format: date }
+        effective_date:
+          type: [string, 'null']
+          format: date-time
+          description: >
+            When the new plan starts. `prorate_immediately`: midnight today
+            (Asia/Kathmandu) when nothing is owed; null when a payment is due.
+            `next_billing_date`: the current expiry.
+        proration_mode: { type: string, enum: [prorate_immediately, next_billing_date] }
+        renewal_amount:
+          type: [integer, 'null']
+          description: >
+            `next_billing_date` only: one period of the new plan, whole NPR,
+            offer applied, VAT included. Indicative.
 
     PlanChangeResult:
       allOf:
@@ -2271,6 +2595,84 @@ components:
           properties:
             checkout_session_id: { type: [string, 'null'] }
             checkout_url: { type: [string, 'null'] }
+            reason: { $ref: '#/components/schemas/CheckoutSessionReason' }
+            proration:
+              oneOf:
+                - { $ref: '#/components/schemas/CheckoutSessionProration' }
+                - { type: 'null' }
+            plan_switch:
+              oneOf:
+                - { $ref: '#/components/schemas/PlanSwitch' }
+                - { type: 'null' }
+
+    RenewalCoveredByCredit:
+      type: object
+      description: >
+        The renew route's 200 when renewal credit pays the whole renewal. No
+        session is opened. be-suqo subscriber/services/renewal.covered_by_credit_body.
+      required: [detail, code, covered_by_credit]
+      properties:
+        detail: { type: string }
+        code: { type: string, const: covered_by_credit }
+        covered_by_credit: { $ref: '#/components/schemas/CoveredByCredit' }
+
+    CoveredByCredit:
+      type: object
+      properties:
+        today: { type: string, format: date }
+        auto_renews_on: { type: string, format: date }
+        covered_until: { type: [string, 'null'], format: date }
+        plan_name: { type: string }
+        interval_label: { type: string, example: Monthly }
+        currency: { type: string, example: NPR }
+        renewal_price: { type: string, format: decimal }
+        you_pay: { type: string, format: decimal, description: Always "0.00" here. }
+        credit_left: { type: string, format: decimal }
+
+    SubSellerCut:
+      type: object
+      description: >
+        The parent's cut on one sub-seller's BYOP payments. Both null = no cut.
+        be-suqo ExternalTenantCutSerializer (company.Tenant cut_type/cut_value).
+      properties:
+        cut_type: { type: [string, 'null'], enum: [percent, fixed, null] }
+        cut_value: { type: [string, 'null'], format: decimal, description: "max_digits 14, 2 places." }
+
+    UpdateSubSellerCutRequest:
+      type: object
+      required: [cut_type, cut_value]
+      description: >
+        Full overwrite. Set both, or both null to clear. `cut_type` must match
+        the SUQO platform fee type on that sub-seller (Tenant.clean);
+        `cut_value` is 0 or more, and at most 100 for `percent` (DB
+        constraints, reported under `non_field_errors`).
+      properties:
+        cut_type: { type: [string, 'null'], enum: [percent, fixed, null] }
+        cut_value: { type: [string, 'null'], format: decimal }
+
+    FeeInvoice:
+      type: object
+      description: be-suqo ExternalFeeInvoiceSerializer (company.FeeInvoice).
+      properties:
+        number: { type: string, example: SQ-FI-000123 }
+        issuer: { type: string, description: "The issuing parent's `usr_…`, or `suqo`." }
+        payer: { type: string, description: "The sub-seller that owes it, `usr_…`." }
+        period: { type: string, format: date, description: First day of the month the fees were frozen in (Nepal time). }
+        mode: { type: string, enum: [test, live] }
+        amount: { type: string, format: decimal, description: "3 places." }
+        paid_amount: { type: string, format: decimal, description: "3 places." }
+        paid_at: { type: [string, 'null'], format: date-time }
+        status: { type: string, enum: [open, paid] }
+
+    FeeInvoiceListEnvelope:
+      type: object
+      properties:
+        count: { type: integer }
+        next: { type: [string, 'null'] }
+        previous: { type: [string, 'null'] }
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/FeeInvoice' }
 
     DetailError:
       type: object
