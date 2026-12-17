@@ -1,5 +1,5 @@
 import type { SubscriptionStatus } from "./Subscription.js";
-import type { IntervalType, KycStatus, Loose, VatType } from "./wireEnums.js";
+import type { GatewayMode, IntervalType, KycStatus, Loose, VatType } from "./wireEnums.js";
 
 /**
  * The confirmed webhook event payload shapes, re-checked on 2026-11-19 against delivery samples
@@ -206,6 +206,132 @@ export interface KycStatusChangedEvent {
   delivery_id: string;
 }
 
+/** One side of a plan switch on `subscription.plan_changed` (`PlanSwitchPlan`, snake_case as delivered). */
+interface PlanChangedEventPlan {
+  /** `null` for an inline price. */
+  pbp_id: string | null;
+  name: string | null;
+  /** One period at today's checkout price, whole NPR, offer applied, VAT included. `null` if SUQO couldn't price it. */
+  price: number | null;
+  interval_type: IntervalType;
+  interval_count: number;
+}
+
+/**
+ * A subscription switched plan, immediately or at a booked `next_billing_date` change. Sent on every
+ * switch. At-least-once: key on (`subscription_id`, `effective_date`), or dedupe on `delivery_id`.
+ * Typed from be-suqo's Swagger (`PlanChangedWebhookPayload`) and `emit_plan_changed`, not yet from a
+ * captured delivery.
+ */
+export interface SubscriptionPlanChangedEvent {
+  event: "subscription.plan_changed";
+  subscription_id: string;
+  previous_plan: PlanChangedEventPlan;
+  new_plan: PlanChangedEventPlan;
+  /** The `proration_mode` the change was requested with. */
+  source: "prorate_immediately" | "next_billing_date" | Loose;
+  /** ISO 8601: when the plan actually switched. For a paid upgrade, the payment time. */
+  effective_date: string;
+  /** Renewal credit this switch added. Decimal string, two places. */
+  credit_added: string;
+  /** The buyer's total renewal credit after the switch. Decimal string, two places. */
+  credit_balance: string;
+  /** `YYYY-MM-DD`: the expiry after the switch, or `null`. */
+  new_expiry_date: string | null;
+  /**
+   * The id this delivery was sent with, also in the `X-SUQO-Delivery-Id` header; the same on every
+   * retry of one event, so dedupe on it. Not in Swagger's payload.
+   */
+  delivery_id: string;
+}
+
+/**
+ * A plan change booked with `next_billing_date` was dropped before it applied. `reason`:
+ * `seller_cancelled` (you called `subscriptions.cancelScheduledChange()`), `invalid_target` (the
+ * target plan was no longer available), `subscription_ended` (cancelled, or set to cancel, first) or
+ * `replaced_by_immediate_change`. Typed from be-suqo's Swagger (`ScheduledChangeCancelledWebhookPayload`).
+ */
+export interface SubscriptionScheduledChangeCancelledEvent {
+  event: "subscription.scheduled_change_cancelled";
+  subscription_id: string;
+  reason: "seller_cancelled" | "invalid_target" | "subscription_ended" | "replaced_by_immediate_change" | Loose;
+  /** The price it would have moved onto; `null` for an inline price (`custom`). */
+  pbp_id: string | null;
+  /** The inline price it would have moved onto; `null` when `pbp_id` is set. `amount` is a decimal string. */
+  custom: { name: string; amount: string; interval_type: IntervalType; interval_count: number } | null;
+  /** ISO 8601: when the change would have applied. */
+  effective_date: string;
+  /**
+   * The id this delivery was sent with, also in the `X-SUQO-Delivery-Id` header; the same on every
+   * retry of one event, so dedupe on it. Not in Swagger's payload.
+   */
+  delivery_id: string;
+}
+
+/** Fields shared by `invoice.issued` and `invoice.paid`. */
+interface InvoiceWebhookEventBase {
+  /** The invoice number (`SQ-FI-…`), the `number` that `feeInvoices.list()` returns. */
+  invoice_id: string;
+  /** `"suqo"`, or the parent's `usr_…` id for a parent's cut. */
+  issuer: string;
+  /** The account that owes it (`usr_…`). */
+  account_id: string;
+  /** `YYYY-MM`: the month the fees were taken in. Unlike `FeeInvoice.period`, there is no day. */
+  period: string;
+  mode: GatewayMode;
+  /** Decimal string. */
+  amount: string;
+  /** Decimal string. */
+  paid_amount: string;
+  status: "open" | "paid" | Loose;
+  /** ISO 8601, or `null` while open. */
+  paid_at: string | null;
+  /**
+   * The id this delivery was sent with, also in the `X-SUQO-Delivery-Id` header; the same on every
+   * retry of one event, so dedupe on it. Not in Swagger's payload.
+   */
+  delivery_id: string;
+}
+
+/**
+ * A monthly BYOP fee invoice was issued. Sent to the account that owes it, and for an invoice on a
+ * sub-seller link also to that link's parent. Typed from be-suqo's source (`emit_invoice_event`);
+ * Swagger lists the event name but documents no payload.
+ */
+export interface InvoiceIssuedEvent extends InvoiceWebhookEventBase {
+  event: "invoice.issued";
+}
+
+/** A monthly BYOP fee invoice was paid. Routed like {@link InvoiceIssuedEvent}. */
+export interface InvoicePaidEvent extends InvoiceWebhookEventBase {
+  event: "invoice.paid";
+}
+
+/**
+ * A reminder that BYOP fees are due, sent with SUQO's reminder email (two days before the month
+ * ends, on the day, and three and seven days after). Sent to the account that owes them only.
+ * Typed from be-suqo's source (`emit_fee_reminder`).
+ */
+export interface InvoiceReminderEvent {
+  event: "invoice.reminder";
+  account_id: string;
+  /** `YYYY-MM`. */
+  period: string;
+  /** Days from the end of the month: negative before it, positive after. */
+  days_from_month_end: number;
+  /** `true` once `days_from_month_end` is past 0. */
+  overdue: boolean;
+  /** Everything owed now. Decimal string. */
+  amount_due: string;
+  /** The open invoices' numbers (`SQ-FI-…`). */
+  invoice_ids: string[];
+  /**
+   * The id this delivery was sent with, also in the `X-SUQO-Delivery-Id` header; the same on every
+   * retry of one event, so dedupe on it. Not in Swagger's payload.
+   */
+  delivery_id: string;
+}
+
 /**
  * Any confirmed webhook event. Not exhaustive of everything SUQO might ever send — narrow on
  * `event` before trusting the rest of the shape, the same way you'd handle any tagged union from
@@ -220,7 +346,12 @@ export type WebhookEvent =
   | ApiKeyDeletedEvent
   | ApiKeyExpiredEvent
   | ApiKeyExpiringSoonEvent
-  | KycStatusChangedEvent;
+  | KycStatusChangedEvent
+  | SubscriptionPlanChangedEvent
+  | SubscriptionScheduledChangeCancelledEvent
+  | InvoiceIssuedEvent
+  | InvoicePaidEvent
+  | InvoiceReminderEvent;
 
 /**
  * Every event name the SDK currently knows the shape of — derived from {@link WebhookEvent}, not
@@ -232,3 +363,5 @@ export type WebhookEventType = WebhookEvent["event"];
 //   | "subscription.renewal_reminder"
 //   | "api_key.created" | "api_key.deleted" | "api_key.expired" | "api_key.expiring_soon"
 //   | "kyc.status_changed"
+//   | "subscription.plan_changed" | "subscription.scheduled_change_cancelled"
+//   | "invoice.issued" | "invoice.paid" | "invoice.reminder"

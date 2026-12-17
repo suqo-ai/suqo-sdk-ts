@@ -28,6 +28,22 @@ import type {
   RenewalReminderType,
   PlanChangeParams,
   PlanChangeQuote,
+  ScheduledPlanChange,
+  ScheduledPlanChangeCustom,
+  CheckoutSessionProration,
+  PlanSwitch,
+  PlanSwitchPlan,
+  CoveredByCredit,
+  RenewalCoveredByCredit,
+  SubscriptionRenewal,
+  SubSellerCut,
+  UpdateSubSellerCutParams,
+  FeeInvoice,
+  SubscriptionPlanChangedEvent,
+  SubscriptionScheduledChangeCancelledEvent,
+  InvoiceIssuedEvent,
+  InvoicePaidEvent,
+  InvoiceReminderEvent,
 } from "../src/index.js";
 
 describe("public export surface", () => {
@@ -104,6 +120,28 @@ describe("public export surface", () => {
     const slot: RenewalReminderType = "expiry";
     const shapes: [SubscriptionRenewalReminderEvent?, PlanChangeParams?, PlanChangeQuote?] = [];
     expect([slot, shapes]).toEqual(["expiry", []]);
+  });
+
+  it("exports the scheduled-change, renewal-credit, cut, fee-invoice and new webhook event types from the package root", () => {
+    const cut: UpdateSubSellerCutParams = { cutType: null, cutValue: null };
+    const shapes: [
+      ScheduledPlanChange?,
+      ScheduledPlanChangeCustom?,
+      CheckoutSessionProration?,
+      PlanSwitch?,
+      PlanSwitchPlan?,
+      CoveredByCredit?,
+      RenewalCoveredByCredit?,
+      SubscriptionRenewal?,
+      SubSellerCut?,
+      FeeInvoice?,
+      SubscriptionPlanChangedEvent?,
+      SubscriptionScheduledChangeCancelledEvent?,
+      InvoiceIssuedEvent?,
+      InvoicePaidEvent?,
+      InvoiceReminderEvent?,
+    ] = [];
+    expect([cut.cutType, shapes]).toEqual([null, []]);
   });
 
   it("exports the pagination runtime helpers", () => {
