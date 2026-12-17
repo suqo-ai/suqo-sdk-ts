@@ -93,6 +93,8 @@ const shop = suqo.withAccount(subSeller.id);
 - `KYC_RE_VERIFICATION`: rejected. `kyc.rejectionReason` says why, in plain text.
 - `KYC_INCOMPLETE`: details are missing.
 
+**On the sandbox** nobody reviews KYC, so a submitted KYC shows `KYC_VERIFIED` straight away, with `kyc.verifiedAt` still `null`. Nothing is stored: the `kyc.status_changed` event for the submission still carries `KYC_VERIFICATION_PENDING`, and on live the status stays `KYC_VERIFICATION_PENDING` until SUQO reviews it. Don't treat a sandbox `KYC_VERIFIED` as proof the KYC will pass on live.
+
 To hear about a change instead of polling `list()`, register a webhook for `kyc.status_changed`. It fires each time the KYC of your account, or of a sub-seller whose KYC you submitted (through `register()` or `resubmitKyc()`), is submitted, approved or rejected. Other parents of the same business get nothing, and a KYC the business submits from its own dashboard reaches no parent. `account_id` says which business it is:
 
 ```ts

@@ -13,6 +13,10 @@ export interface SubSellerKyc {
    * `KYC_VERIFICATION_PENDING` while under review, `KYC_VERIFIED` once approved,
    * `KYC_RE_VERIFICATION` when rejected (see `rejectionReason`), `KYC_INCOMPLETE` when details
    * are missing. Billing calls made as the sub-seller need `KYC_VERIFIED`.
+   *
+   * On the sandbox nobody reviews KYC, so a submitted KYC shows `KYC_VERIFIED` straight away,
+   * with `verifiedAt` still `null`. `kyc.status_changed` events keep the stored
+   * `KYC_VERIFICATION_PENDING`.
    */
   status: KycStatus;
   /** Plain text, only while `status` is `KYC_RE_VERIFICATION`; otherwise `null`. */

@@ -1544,6 +1544,7 @@ export interface components {
             created_at: string;
         };
         SubSellerKyc: {
+            /** @description On the sandbox nobody reviews KYC, so a submitted KYC (`KYC_VERIFICATION_PENDING`) is returned as `KYC_VERIFIED` straight away, with `verified_at` null. The stored status is unchanged, so `kyc.status_changed` deliveries still carry `KYC_VERIFICATION_PENDING`. Other statuses are returned as stored. (be-suqo `reported_kyc_status`.) */
             status: components["schemas"]["KycStatus"];
             /** @description Plain text, only while `status` is `KYC_RE_VERIFICATION`. */
             rejection_reason: string | null;
