@@ -7,7 +7,12 @@ import type {
   CreateCheckoutSessionParams,
 } from "../models/index.js";
 import { assertPathId } from "../utils/index.js";
-import { deserializeCheckoutSessionResponse, type WireCheckoutSessionResponse } from "./serialization.js";
+import {
+  deserializeCheckoutSessionResponse,
+  deserializeReasonFields,
+  type WireCheckoutSessionReasonFields,
+  type WireCheckoutSessionResponse,
+} from "./serialization.js";
 
 /** No trailing slash here; `HttpClient`/`buildUrl` guarantees it (Ticket 2). */
 const CHECKOUT_SESSIONS_PATH = "/api/v1/checkout-sessions";
@@ -36,6 +41,10 @@ interface WireCheckoutLineItem {
   plan_name?: string | null;
   /** The subscription this line pays for; on every item. Absent only on pre-release sessions. Missing from Swagger. */
   subscription_id?: string;
+  /** Renewal items with credit only. Decimals may arrive as numbers. */
+  credit_balance?: string | number;
+  credit_applied?: string | number;
+  payable_amount?: string | number;
 }
 
 interface WireCheckoutSeller {
@@ -45,7 +54,7 @@ interface WireCheckoutSeller {
   business_name: string;
 }
 
-interface WireCheckoutSession {
+interface WireCheckoutSession extends WireCheckoutSessionReasonFields {
   public_id: string;
   line_items?: WireCheckoutLineItem[];
   customer_id?: string | null;
@@ -77,6 +86,10 @@ function deserializeLineItem(wire: WireCheckoutLineItem): CheckoutLineItem {
     ...(wire.plan_name !== undefined ? { planName: wire.plan_name } : {}),
     // Every item carries it; absent (not null) only on sessions created before the API added it.
     ...(wire.subscription_id !== undefined ? { subscriptionId: wire.subscription_id } : {}),
+    // Renewal items with credit only; absent otherwise.
+    ...(wire.credit_balance !== undefined ? { creditBalance: String(wire.credit_balance) } : {}),
+    ...(wire.credit_applied !== undefined ? { creditApplied: String(wire.credit_applied) } : {}),
+    ...(wire.payable_amount !== undefined ? { payableAmount: String(wire.payable_amount) } : {}),
   };
 }
 
@@ -97,6 +110,7 @@ export function deserializeCheckoutSession(wire: WireCheckoutSession): CheckoutS
     completedAt: wire.completed_at ?? null,
     isExpired: wire.is_expired,
     sessionType: wire.session_type ?? null,
+    ...deserializeReasonFields(wire),
   };
 }
 

@@ -1,4 +1,10 @@
 import type { CheckoutSessionResponse, CustomerInput, SubscriptionCustomer } from "../models/index.js";
+import type {
+  CheckoutSessionProration,
+  CheckoutSessionReasonFields,
+  PlanSwitch,
+  PlanSwitchPlan,
+} from "../models/CheckoutSession.js";
 import { isRecord } from "../utils/index.js";
 
 /**
@@ -102,11 +108,80 @@ export function deserializeSubscriptionCustomer(wire: unknown): SubscriptionCust
   return customer;
 }
 
+/** `openapi.yaml`'s `PlanSwitchPlan`. */
+export interface WirePlanSwitchPlan {
+  pbp_id?: string | null;
+  name?: string | null;
+  price?: number | null;
+  interval_type: string;
+  interval_count: number;
+}
+
+/** `openapi.yaml`'s `CheckoutSessionProration`. Decimals may arrive as numbers (DRF's encoder), so both are accepted. */
+interface WireCheckoutSessionProration {
+  type: string;
+  basis?: string | null;
+  current_daily_rate: string | number;
+  new_daily_rate: string | number;
+  remaining_days: number;
+  amount_due: number;
+  credit_added: string | number;
+  days_added: number;
+  new_expiry_date: string;
+}
+
+/** The three keys every checkout session response carries. Optional: older responses lack them. */
+export interface WireCheckoutSessionReasonFields {
+  reason?: string | null;
+  proration?: WireCheckoutSessionProration | null;
+  plan_switch?: { old_plan: WirePlanSwitchPlan; new_plan: WirePlanSwitchPlan } | null;
+}
+
 /** `openapi.yaml`'s `CheckoutSessionResponse` — what both opening and renewing return. */
-export interface WireCheckoutSessionResponse {
+export interface WireCheckoutSessionResponse extends WireCheckoutSessionReasonFields {
   public_id: string;
   expires_at: string;
   checkout_url: string;
+}
+
+/** Exported for direct unit testing — not part of the SDK's public surface. */
+export function deserializePlanSwitchPlan(wire: WirePlanSwitchPlan): PlanSwitchPlan {
+  return {
+    pbpId: wire.pbp_id ?? null,
+    name: wire.name ?? null,
+    price: wire.price ?? null,
+    intervalType: wire.interval_type,
+    intervalCount: wire.interval_count,
+  };
+}
+
+function deserializeProration(wire: WireCheckoutSessionProration): CheckoutSessionProration {
+  return {
+    type: wire.type,
+    basis: wire.basis ?? null,
+    currentDailyRate: String(wire.current_daily_rate),
+    newDailyRate: String(wire.new_daily_rate),
+    remainingDays: wire.remaining_days,
+    amountDue: wire.amount_due,
+    creditAdded: String(wire.credit_added),
+    daysAdded: wire.days_added,
+    newExpiryDate: wire.new_expiry_date,
+  };
+}
+
+/** `reason`/`proration`/`plan_switch` → camelCase; a missing key decodes as `null`. */
+export function deserializeReasonFields(wire: WireCheckoutSessionReasonFields): CheckoutSessionReasonFields {
+  const planSwitch: PlanSwitch | null = wire.plan_switch
+    ? {
+        oldPlan: deserializePlanSwitchPlan(wire.plan_switch.old_plan),
+        newPlan: deserializePlanSwitchPlan(wire.plan_switch.new_plan),
+      }
+    : null;
+  return {
+    reason: wire.reason ?? null,
+    proration: wire.proration ? deserializeProration(wire.proration) : null,
+    planSwitch,
+  };
 }
 
 /**
@@ -118,5 +193,6 @@ export function deserializeCheckoutSessionResponse(wire: WireCheckoutSessionResp
     publicId: wire.public_id,
     expiresAt: wire.expires_at,
     checkoutUrl: wire.checkout_url,
+    ...deserializeReasonFields(wire),
   };
 }
