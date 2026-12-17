@@ -17,6 +17,8 @@
  * Plan change: set `SUQO_SUBSCRIPTION_ID` and `SUQO_TARGET_PBP_ID` to preview moving that (paid,
  * active) subscription onto that price; the preview changes nothing. Add `SUQO_CHANGE_PLAN=apply`
  * to make the change for real: a downgrade applies at once, an upgrade prints a checkout link.
+ * `SUQO_CHANGE_PLAN=schedule` books it for the next billing date instead (nothing is charged now),
+ * and `SUQO_CHANGE_PLAN=unschedule` cancels a booked change.
  *
  * Run with a sandbox key — either inline, or via a .env file (see examples/README.md):
  *   SUQO_API_KEY=su_test_key_... npx tsx examples/subscriptions.ts
@@ -82,26 +84,53 @@ export async function resumeSubscription(subscriptionId: string): Promise<void> 
 }
 
 /**
- * Previews moving a subscription onto another price, then, only when `apply` is true, makes the
- * change. A plan that can't change (same price, unpaid, cancelled, …) answers 422, which surfaces
- * as a `ServerError` with `status` 422.
+ * Previews moving a subscription onto another price, then, only when `mode` asks for it, makes the
+ * change: `apply` now, or `schedule` for the next billing date. A plan that can't change (same
+ * price, unpaid, cancelled, a change already booked, …) answers 422, which surfaces as a
+ * `ServerError` with `status` 422.
  */
-export async function changePlan(subscriptionId: string, pbpId: string, apply: boolean): Promise<void> {
-  const quote = await suqo.subscriptions.changePreview(subscriptionId, { pbpId });
+export async function changePlan(subscriptionId: string, pbpId: string, mode: string | undefined): Promise<void> {
+  const prorationMode = mode === "schedule" ? "next_billing_date" : "prorate_immediately";
+  const quote = await suqo.subscriptions.changePreview(subscriptionId, { pbpId, prorationMode });
   console.log(
-    `${quote.type}: ${quote.amountDue} NPR due, ${quote.daysAdded} day(s) added, new expiry ${quote.newExpiryDate}`,
+    `${quote.type}: ${quote.currentPlan.name ?? "custom"} → ${quote.newPlan.name ?? "custom"}, ` +
+      `${quote.amountDue} NPR due, ${quote.daysAdded} day(s) added, new expiry ${quote.newExpiryDate}` +
+      (quote.renewalAmount !== null ? `, renews at ${quote.renewalAmount} NPR` : ""),
   );
-  if (!apply) return;
+  if (mode !== "apply" && mode !== "schedule") return;
 
-  const result = await suqo.subscriptions.change(subscriptionId, { pbpId });
-  console.log(result.checkoutUrl ? `Send the buyer here to pay: ${result.checkoutUrl}` : "Plan changed.");
+  const result = await suqo.subscriptions.change(subscriptionId, { pbpId, prorationMode });
+  if (result.checkoutUrl) console.log(`Send the buyer here to pay: ${result.checkoutUrl}`);
+  else if (mode === "schedule") console.log(`Plan change booked for ${result.effectiveDate}.`);
+  else console.log(`Plan changed. Renewal credit added: ${result.creditAdded ?? "0.00"}`);
+}
+
+/** Cancels a plan change booked for the next billing date; the subscription keeps its current plan. */
+export async function cancelScheduledChange(subscriptionId: string): Promise<void> {
+  await suqo.subscriptions.cancelScheduledChange(subscriptionId);
+  const subscription = await suqo.subscriptions.retrieve(subscriptionId);
+  console.log(`Booked change cancelled. Scheduled change now: ${JSON.stringify(subscription.scheduledChange)}`);
+}
+
+/**
+ * Renews a subscription: usually a checkout link for the buyer, or nothing to pay when its renewal
+ * credit covers the whole renewal.
+ */
+export async function renewSubscription(subscriptionId: string): Promise<void> {
+  const renewal = await suqo.subscriptions.renew(subscriptionId);
+  if ("checkoutUrl" in renewal) console.log(`Send the buyer here to pay: ${renewal.checkoutUrl}`);
+  else console.log(`Covered by credit; renews by itself on ${renewal.coveredByCredit.autoRenewsOn}.`);
 }
 
 async function main(): Promise<void> {
   const changeSubscriptionId = process.env.SUQO_SUBSCRIPTION_ID;
   const targetPbpId = process.env.SUQO_TARGET_PBP_ID;
+  if (changeSubscriptionId && process.env.SUQO_CHANGE_PLAN === "unschedule") {
+    await cancelScheduledChange(changeSubscriptionId);
+    return;
+  }
   if (changeSubscriptionId && targetPbpId) {
-    await changePlan(changeSubscriptionId, targetPbpId, process.env.SUQO_CHANGE_PLAN === "apply");
+    await changePlan(changeSubscriptionId, targetPbpId, process.env.SUQO_CHANGE_PLAN);
     return;
   }
 

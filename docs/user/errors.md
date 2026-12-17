@@ -25,7 +25,7 @@ try {
 | `ValidationError` | `400` | See below — three different body shapes, normalized into one class |
 | `NotFoundError` | `404` | Resource doesn't exist, or doesn't belong to your account |
 | `RateLimitError` | `429` | Only from `checkoutSessions.create()` today. Carries `retryAfter` — see [`docs/user/rate-limiting.md`](rate-limiting.md) |
-| `ServerError` | `5xx` (and any unmapped status) | Unexpected failure on SUQO's side |
+| `ServerError` | `5xx` (and any unmapped status) | Unexpected failure on SUQO's side. Also the `422` the plan-change calls (`subscriptions.changePreview`/`change`/`cancelScheduledChange`) and `updateBillingCycle` answer: check `status === 422` and read `message`, or the field errors in `rawBody` |
 | `NetworkError` | No response at all | Covers both a genuine network failure and a timeout — there's no separate timeout class |
 
 Every subclass carries whatever the base class does:

@@ -70,7 +70,10 @@ interface CheckoutSession {
   expiresAt: string;             // kept as sent — may carry a +05:45 offset
   completedAt: string | null;
   isExpired: boolean;
-  sessionType: 'subscription' | 'billing' | string | null; // null if the API doesn't send it
+  sessionType: 'subscription' | 'billing' | 'parent_invoice' | string | null; // null if the API doesn't send it
+  reason: 'new' | 'renewal' | 'plan_change' | 'billing_fee' | string | null;
+  proration: CheckoutSessionProration | null; // plan-change sessions only
+  planSwitch: PlanSwitch | null;              // plan-change sessions only: { oldPlan, newPlan }
 }
 
 interface CheckoutLineItem {
@@ -90,6 +93,9 @@ interface CheckoutLineItem {
   imageUrls?: string[];          // catalogue items only
   planName?: string | null;      // partner-priced items only
   subscriptionId?: string;       // the subscription this line pays for
+  creditBalance?: string;        // renewal items with credit only: the balance at opening
+  creditApplied?: string;        // the credit this payment spends
+  payableAmount?: string;        // what the buyer is charged after credit
 }
 
 interface CheckoutSeller {
@@ -100,7 +106,7 @@ interface CheckoutSeller {
 }
 ```
 
-`imageUrls` appears only on catalogue items and `planName` only on partner-priced ones — each is absent, not `null`, on the other kind. `subscriptionId` names the subscription each line pays for, on every item. It doesn't tell a renewal from a new purchase, and neither does `sessionType`. Every other nullable field comes back `null`, never `undefined`.
+`imageUrls` appears only on catalogue items and `planName` only on partner-priced ones — each is absent, not `null`, on the other kind. `subscriptionId` names the subscription each line pays for, on every item. It doesn't tell a renewal from a new purchase, and neither does `sessionType`; `reason` does (`new`, `renewal`, `plan_change` or `billing_fee`). On a plan-change session, `proration` carries the quote it was opened with and `planSwitch` the plan being left and the plan being bought. `create()` returns the same three fields next to `checkoutUrl`. Every other nullable field comes back `null`, never `undefined`.
 
 ## Retries
 

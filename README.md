@@ -49,6 +49,24 @@ if (res.result === "created") {
 
 If the email is already on SUQO, `register()` asks the business for consent instead: finish with `subSellers.verifyConsent()`. See [`sub-sellers.md`](docs/user/sub-sellers.md).
 
+Take a cut of a sub-seller's BYOP payments, and follow the monthly fee invoices:
+
+```ts
+await suqo.subSellers.updateCut(subSellerId, { cutType: "percent", cutValue: "2.50" });
+const invoices = await suqo.feeInvoices.list();
+```
+
+### Plan changes
+
+Move a subscription to another price now, or book the switch for its next billing date:
+
+```ts
+await suqo.subscriptions.change(subscriptionId, { pbpId: "pbp_…", prorationMode: "next_billing_date" });
+await suqo.subscriptions.cancelScheduledChange(subscriptionId); // changed your mind
+```
+
+See [`subscriptions.md`](docs/user/subscriptions.md#changing-the-plan).
+
 ## Docs
 
 | Topic                     | Doc                                                                   |
@@ -63,6 +81,7 @@ If the email is already on SUQO, `register()` asks the business for consent inst
 | Webhooks                  | [`webhooks.md`](docs/user/webhooks.md)                               |
 | BYOP (own payment gateway) | [`byop.md`](docs/user/byop.md)                                      |
 | Sub-sellers               | [`sub-sellers.md`](docs/user/sub-sellers.md)                         |
+| Your cut and fee invoices | [`sub-sellers.md`](docs/user/sub-sellers.md#your-cut-and-fee-invoices) |
 | Pagination                | [`pagination.md`](docs/user/pagination.md)                           |
 | Errors                    | [`errors.md`](docs/user/errors.md)                                   |
 | Rate limiting             | [`rate-limiting.md`](docs/user/rate-limiting.md)                     |
