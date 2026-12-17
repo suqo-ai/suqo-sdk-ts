@@ -12,6 +12,7 @@ import {
   ByopResource,
   SubSellersResource,
   NotificationSettingsResource,
+  FeeInvoicesResource,
 } from "./resources/index.js";
 
 /** Options accepted by {@link SuqoClient}'s constructor (SDK-SPEC.md §2, §4; addendum §5). */
@@ -83,6 +84,8 @@ export class SuqoClient {
   readonly subSellers: SubSellersResource;
   /** Your buyer email/SMS override for the sub-seller a {@link SuqoClient.withAccount} client acts for. */
   readonly notificationSettings: NotificationSettingsResource;
+  /** The monthly BYOP fee invoices on your sub-seller links: the ones you issued for your cut, and SUQO's (SDK-SPEC.md §5, §6). */
+  readonly feeInvoices: FeeInvoicesResource;
 
   constructor(options: SuqoClientOptions) {
     this.#config = new SdkConfig(options);
@@ -98,6 +101,7 @@ export class SuqoClient {
     this.byop = new ByopResource(http);
     this.subSellers = new SubSellersResource(http);
     this.notificationSettings = new NotificationSettingsResource(http);
+    this.feeInvoices = new FeeInvoicesResource(http);
   }
 
   /**

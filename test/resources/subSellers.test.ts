@@ -340,3 +340,58 @@ describe("SubSellersResource", () => {
     await expect(subSellers().list()).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 });
+
+describe("SubSellersResource cut", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("retrieveCut() GETs /{id}/cut/ and decodes cutType/cutValue", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ cut_type: "fixed", cut_value: "5.00" }));
+    const cut = await subSellers().retrieveCut("usr_1");
+    expect([lastUrl(), cut]).toEqual([`${BASE}/usr_1/cut/`, { cutType: "fixed", cutValue: "5.00" }]);
+  });
+
+  it("retrieveCut() reads no cut as both null", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ cut_type: null, cut_value: null }));
+    await expect(subSellers().retrieveCut("usr_1")).resolves.toEqual({ cutType: null, cutValue: null });
+  });
+
+  it("updateCut() PUTs both fields snake_case, nulls included", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ cut_type: null, cut_value: null }));
+    await subSellers().updateCut("usr_1", { cutType: null, cutValue: null });
+    expect([lastInit().method, JSON.parse(lastInit().body as string)]).toEqual([
+      "PUT",
+      { cut_type: null, cut_value: null },
+    ]);
+  });
+
+  it("updateCut() surfaces a constraint error under fieldErrors.non_field_errors", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ non_field_errors: ["A percent cut_value must be at most 100."] }, 400),
+    );
+    const err = await subSellers().updateCut("usr_1", { cutType: "percent", cutValue: "101" }).catch((e: unknown) => e);
+    expect((err as ValidationError).fieldErrors.non_field_errors).toEqual(["A percent cut_value must be at most 100."]);
+  });
+
+  it("updateCut() refuses a withAccount() client before any request", async () => {
+    await expect(
+      subSellers("usr_2").updateCut("usr_1", { cutType: "fixed", cutValue: "5" }),
+    ).rejects.toBeInstanceOf(SuqoConfigError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("retrieveCut() rejects an empty id before any request", async () => {
+    await expect(subSellers().retrieveCut("")).rejects.toBeInstanceOf(SuqoConfigError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("retrieveCut() surfaces an id that isn't yours as NotFoundError", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ detail: "Not found." }, 404));
+    await expect(subSellers().retrieveCut("usr_x")).rejects.toBeInstanceOf(NotFoundError);
+  });
+});

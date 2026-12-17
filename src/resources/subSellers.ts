@@ -12,7 +12,9 @@ import type {
   ResubmitSubSellerKycParams,
   SubSeller,
   SubSellerConsent,
+  SubSellerCut,
   SubSellerRegistration,
+  UpdateSubSellerCutParams,
   UploadFile,
   VerifySubSellerConsentParams,
 } from "../models/index.js";
@@ -34,6 +36,19 @@ interface WireSubSeller {
   legal_business_name?: string | null;
   kyc: WireSubSellerKyc;
   created_at: string;
+}
+
+/** `openapi.yaml`'s `SubSellerCut`. `cut_value` is a decimal string (it may arrive as a number). */
+interface WireSubSellerCut {
+  cut_type?: string | null;
+  cut_value?: string | number | null;
+}
+
+function deserializeCut(wire: WireSubSellerCut): SubSellerCut {
+  return {
+    cutType: wire.cut_type ?? null,
+    cutValue: wire.cut_value == null ? null : String(wire.cut_value),
+  };
 }
 
 interface WireConsentRequest {
@@ -241,5 +256,37 @@ export class SubSellersResource {
       body: toFormData(params, "subSellers.resubmitKyc"),
     });
     return deserializeSubSeller(wire);
+  }
+
+  /**
+   * Your cut on one sub-seller's BYOP payments. Both fields are `null` when no cut is set. An id
+   * that isn't one of your active sub-sellers is `NotFoundError`; needs your own KYC verified
+   * (`KycRequiredError`).
+   */
+  async retrieveCut(subSellerId: string): Promise<SubSellerCut> {
+    this.#assertOwnAccount("retrieveCut");
+    assertPathId(subSellerId, "subSellers.retrieveCut");
+    const wire = await this.#http.request<WireSubSellerCut>({
+      method: "GET",
+      path: `${SUB_SELLERS_PATH}/${encodeURIComponent(subSellerId)}/cut`,
+    });
+    return deserializeCut(wire);
+  }
+
+  /**
+   * Sets your cut on one sub-seller's BYOP payments, or clears it with both fields `null`. A full
+   * overwrite (`PUT`). The type must match SUQO's platform fee type on that sub-seller
+   * (`fieldErrors.cut_type`); a lone type or value, a negative value or a percent over 100 is a
+   * `ValidationError` with `fieldErrors.non_field_errors`. Not auto-retryable (SDK-SPEC.md §8, §12).
+   */
+  async updateCut(subSellerId: string, params: UpdateSubSellerCutParams): Promise<SubSellerCut> {
+    this.#assertOwnAccount("updateCut");
+    assertPathId(subSellerId, "subSellers.updateCut");
+    const wire = await this.#http.request<WireSubSellerCut, unknown>({
+      method: "PUT",
+      path: `${SUB_SELLERS_PATH}/${encodeURIComponent(subSellerId)}/cut`,
+      body: { cut_type: params.cutType, cut_value: params.cutValue },
+    });
+    return deserializeCut(wire);
   }
 }

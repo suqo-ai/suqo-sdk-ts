@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import type { KycStatus, TaxDocumentType } from "./wireEnums.js";
+import type { FeeType, KycStatus, TaxDocumentType } from "./wireEnums.js";
 
 /** A sub-seller's KYC review state. */
 export interface SubSellerKyc {
@@ -95,3 +95,28 @@ export interface SubSellerConsent {
 export type SubSellerRegistration =
   | { result: "created"; subSeller: SubSeller }
   | ({ result: "consent_requested" } & SubSellerConsent);
+
+/**
+ * Your cut on one sub-seller's BYOP payments (`openapi.yaml` `SubSellerCut`): charged to the
+ * sub-seller on top of SUQO's platform fee and invoiced to it monthly. Both `null` means no cut.
+ */
+export interface SubSellerCut {
+  /**
+   * `percent` or `fixed` (NPR per payment), or any value the API adds later. Must match the type
+   * of SUQO's platform fee on that sub-seller. `null` when no cut is set.
+   */
+  cutType: FeeType | null;
+  /** Decimal string, two places (e.g. `"2.50"`). `null` when no cut is set. */
+  cutValue: string | null;
+}
+
+/**
+ * What `subSellers.updateCut(subSellerId, params)` accepts (`openapi.yaml` `UpdateSubSellerCutRequest`,
+ * renamed). A full overwrite: set both, or both `null` to clear the cut.
+ */
+export interface UpdateSubSellerCutParams {
+  /** `percent` or `fixed`; must match SUQO's platform fee type on that sub-seller. */
+  cutType: "percent" | "fixed" | null;
+  /** Decimal string, 0 or more, two places at most; at most `"100"` for `percent`. Never a `number`. */
+  cutValue: string | null;
+}
