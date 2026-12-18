@@ -141,14 +141,14 @@ describe("contract: outgoing request shape", () => {
       await suqo.bankAccounts.list();
       expect(getLastRequest()?.method).toBe("GET");
       expect(getLastRequest()?.url).toBe("https://test-be.suqo.ai/api/v1/bank-accounts/");
-      await suqo.bankAccounts.retrieve(42);
-      expect(getLastRequest()?.url).toBe("https://test-be.suqo.ai/api/v1/bank-accounts/42/");
-      await suqo.bankAccounts.delete(42);
+      await suqo.bankAccounts.retrieve("bnkac_7f3a2c");
+      expect(getLastRequest()?.url).toBe("https://test-be.suqo.ai/api/v1/bank-accounts/bnkac_7f3a2c/");
+      await suqo.bankAccounts.delete("bnkac_7f3a2c");
       expect(getLastRequest()?.method).toBe("DELETE");
-      expect(getLastRequest()?.url).toBe("https://test-be.suqo.ai/api/v1/bank-accounts/42/");
-      await suqo.bankAccounts.sendOtp(42);
+      expect(getLastRequest()?.url).toBe("https://test-be.suqo.ai/api/v1/bank-accounts/bnkac_7f3a2c/");
+      await suqo.bankAccounts.sendOtp("bnkac_7f3a2c");
       expect(getLastRequest()?.method).toBe("POST");
-      expect(getLastRequest()?.url).toBe("https://test-be.suqo.ai/api/v1/bank-accounts/42/send-otp/");
+      expect(getLastRequest()?.url).toBe("https://test-be.suqo.ai/api/v1/bank-accounts/bnkac_7f3a2c/send-otp/");
       expect(getLastRequest()?.body).toBeUndefined();
     });
 
@@ -167,9 +167,9 @@ describe("contract: outgoing request shape", () => {
         account_number: "0123456789",
         branch: "Kathmandu",
       });
-      await suqo.bankAccounts.update(42, { code: "012345", accountName: "New Name" });
+      await suqo.bankAccounts.update("bnkac_7f3a2c", { code: "012345", accountName: "New Name" });
       expect(getLastRequest()?.method).toBe("PATCH");
-      expect(getLastRequest()?.url).toBe("https://test-be.suqo.ai/api/v1/bank-accounts/42/");
+      expect(getLastRequest()?.url).toBe("https://test-be.suqo.ai/api/v1/bank-accounts/bnkac_7f3a2c/");
       expect(getLastRequest()?.body).toEqual({ code: "012345", account_name: "New Name" });
     });
 

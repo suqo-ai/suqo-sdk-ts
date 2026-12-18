@@ -177,8 +177,8 @@ client.bankAccounts.list()
                  -> BankAccount[]   (unpaginated; one per seller today)
 client.bankAccounts.create({ bankName, accountName, accountNumber, branch })
                  -> BankAccount   (starts unverified)
-client.bankAccounts.retrieve(id)      -> BankAccount   (id is an integer; be-suqo #1725
-                                        now sends `bnkac_…` strings — open, see the sync PR)
+client.bankAccounts.retrieve(id)      -> BankAccount   (id is the `bnkac_…` string; an integer
+                                        before 3.0.0, be-suqo #1725)
 client.bankAccounts.sendOtp(id)       -> void   (emails a 6-digit code, valid 10 min)
 client.bankAccounts.update(id, { code, bankName?, accountName?, accountNumber?, branch? })
                  -> BankAccount   (PATCH; verifies; every edit needs a fresh code;

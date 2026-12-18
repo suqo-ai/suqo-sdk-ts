@@ -25,7 +25,7 @@ function bankAccounts(): BankAccountsResource {
 
 // Swagger's own example.
 const wireAccount = {
-  id: 42,
+  id: "bnkac_7f3a2c",
   bank_name: "Nabil Bank",
   account_name: "Himalayan Tea Pvt. Ltd.",
   branch: "Kathmandu",
@@ -36,7 +36,7 @@ const wireAccount = {
 };
 
 const account = {
-  id: 42,
+  id: "bnkac_7f3a2c",
   bankName: "Nabil Bank",
   accountName: "Himalayan Tea Pvt. Ltd.",
   branch: "Kathmandu",
@@ -121,15 +121,15 @@ describe("BankAccountsResource", () => {
 
   it("retrieve(id) GETs /bank-accounts/{id}/", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wireAccount));
-    await expect(bankAccounts().retrieve(42)).resolves.toEqual(account);
-    expect(lastCall().url).toBe(`${BASE}42/`);
+    await expect(bankAccounts().retrieve("bnkac_7f3a2c")).resolves.toEqual(account);
+    expect(lastCall().url).toBe(`${BASE}bnkac_7f3a2c/`);
   });
 
   it("update() PATCHes the code as a string (sent as given) plus only the given details", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wireAccount));
-    await bankAccounts().update(42, { code: "012345", branch: "Lalitpur" });
+    await bankAccounts().update("bnkac_7f3a2c", { code: "012345", branch: "Lalitpur" });
     expect(lastCall()).toEqual({
-      url: `${BASE}42/`,
+      url: `${BASE}bnkac_7f3a2c/`,
       method: "PATCH",
       body: { code: "012345", branch: "Lalitpur" },
     });
@@ -137,7 +137,7 @@ describe("BankAccountsResource", () => {
 
   it("a wrong OTP ({ code: msg }) is fieldErrors.code, not a coded refusal (captured)", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ code: "Invalid verification code." }, 400));
-    const err = await bankAccounts().update(42, { code: "000000" }).catch((e: unknown) => e);
+    const err = await bankAccounts().update("bnkac_7f3a2c", { code: "000000" }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ValidationError);
     expect((err as ValidationError).fieldErrors).toEqual({ code: ["Invalid verification code."] });
   });
@@ -148,7 +148,7 @@ describe("BankAccountsResource", () => {
       code: "bank_account_has_active_payout",
     };
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(body, 400));
-    const err = await bankAccounts().update(6, { code: "123456" }).catch((e: unknown) => e);
+    const err = await bankAccounts().update("bnkac_6", { code: "123456" }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ValidationError);
     expect((err as ValidationError).fieldErrors).toEqual({});
     expect((err as ValidationError).rawBody).toEqual(body);
@@ -156,8 +156,8 @@ describe("BankAccountsResource", () => {
 
   it("delete(id) sends DELETE and resolves void on 204", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
-    await expect(bankAccounts().delete(42)).resolves.toBeUndefined();
-    expect(lastCall()).toEqual({ url: `${BASE}42/`, method: "DELETE", body: undefined });
+    await expect(bankAccounts().delete("bnkac_7f3a2c")).resolves.toBeUndefined();
+    expect(lastCall()).toEqual({ url: `${BASE}bnkac_7f3a2c/`, method: "DELETE", body: undefined });
   });
 
   it("delete() while a payout is pending is a ValidationError with code in rawBody", async () => {
@@ -166,7 +166,7 @@ describe("BankAccountsResource", () => {
       code: "bank_account_has_active_payout",
     };
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(body, 400));
-    const err = await bankAccounts().delete(42).catch((e: unknown) => e);
+    const err = await bankAccounts().delete("bnkac_7f3a2c").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ValidationError);
     expect((err as ValidationError).fieldErrors).toEqual({});
     expect((err as ValidationError).rawBody).toEqual(body);
@@ -174,23 +174,23 @@ describe("BankAccountsResource", () => {
 
   it("sendOtp(id) POSTs /bank-accounts/{id}/send-otp/ with no body and resolves void", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ detail: "Verification code sent." }));
-    await expect(bankAccounts().sendOtp(42)).resolves.toBeUndefined();
-    expect(lastCall()).toEqual({ url: `${BASE}42/send-otp/`, method: "POST", body: undefined });
+    await expect(bankAccounts().sendOtp("bnkac_7f3a2c")).resolves.toBeUndefined();
+    expect(lastCall()).toEqual({ url: `${BASE}bnkac_7f3a2c/send-otp/`, method: "POST", body: undefined });
   });
 
   it("sendOtp() rate-limited is a RateLimitError and is not retried", async () => {
     vi.mocked(fetch).mockResolvedValue(
       jsonResponse({ detail: "Request was throttled. Expected available in 41 seconds." }, 429),
     );
-    await expect(bankAccounts().sendOtp(42)).rejects.toBeInstanceOf(RateLimitError);
+    await expect(bankAccounts().sendOtp("bnkac_7f3a2c")).rejects.toBeInstanceOf(RateLimitError);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it.each([
     ["create", () => bankAccounts().create({ bankName: "a", accountName: "b", accountNumber: "0123456", branch: "c" })],
-    ["update", () => bankAccounts().update(42, { code: "123456" })],
-    ["delete", () => bankAccounts().delete(42)],
-    ["sendOtp", () => bankAccounts().sendOtp(42)],
+    ["update", () => bankAccounts().update("bnkac_7f3a2c", { code: "123456" })],
+    ["delete", () => bankAccounts().delete("bnkac_7f3a2c")],
+    ["sendOtp", () => bankAccounts().sendOtp("bnkac_7f3a2c")],
   ])("%s() is never retried, even on a 5xx", async (_name, call) => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ detail: "boom" }, 503));
     await expect(call()).rejects.toBeInstanceOf(ServerError);
@@ -201,16 +201,16 @@ describe("BankAccountsResource", () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(jsonResponse({ detail: "boom" }, 503))
       .mockResolvedValueOnce(jsonResponse(wireAccount));
-    await expect(bankAccounts().retrieve(42)).resolves.toEqual(account);
+    await expect(bankAccounts().retrieve("bnkac_7f3a2c")).resolves.toEqual(account);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("retrieve() of an unknown id is a NotFoundError", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ detail: "Not found." }, 404));
-    await expect(bankAccounts().retrieve(999)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(bankAccounts().retrieve("bnkac_missing")).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it.each([0, -1, 1.5, Number.NaN, "42" as unknown as number])(
+  it.each(["", ".", ".."])(
     "an id of %j throws SuqoConfigError before any request",
     async (id) => {
       const r = bankAccounts();

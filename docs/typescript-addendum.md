@@ -162,7 +162,7 @@ suqo.payouts.list({ page?, pageSize? })                     // -> Page<Payout>
 suqo.payouts.retrieve(payoutId)                             // -> Payout
 suqo.bankAccounts.list()                                    // -> BankAccount[] (unpaginated)
 suqo.bankAccounts.create(params)                            // -> BankAccount (unverified)
-suqo.bankAccounts.retrieve(id)                              // -> BankAccount (id: number)
+suqo.bankAccounts.retrieve(id)                              // -> BankAccount (id: "bnkac_…" string)
 suqo.bankAccounts.sendOtp(id)                               // -> void (emails the code)
 suqo.bankAccounts.update(id, { code, ...details })          // -> BankAccount (PATCH, verifies)
 suqo.bankAccounts.delete(id)                                // -> void

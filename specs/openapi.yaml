@@ -1161,7 +1161,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/PermissionDenied' }
 
-  /api/v1/bank-accounts/{id}/:
+  /api/v1/bank-accounts/{public_id}/:
     parameters:
       - $ref: '#/components/parameters/BankAccountId'
     get:
@@ -1245,7 +1245,7 @@ paths:
         '403': { $ref: '#/components/responses/PermissionDenied' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  /api/v1/bank-accounts/{id}/send-otp/:
+  /api/v1/bank-accounts/{public_id}/send-otp/:
     parameters:
       - $ref: '#/components/parameters/BankAccountId'
     post:
@@ -1630,11 +1630,11 @@ components:
       schema: { type: string, format: uuid }
       description: A payment method's `payment_type_id` from the BYOP payment-method list.
     BankAccountId:
-      name: id
+      name: public_id
       in: path
       required: true
-      schema: { type: integer }
-      description: The bank account's `id`.
+      schema: { type: string }
+      description: The bank account's `id`, its `bnkac_…` public id (be-suqo #1725; an integer before).
 
   responses:
     SubSellerForbidden:
@@ -2388,7 +2388,9 @@ components:
       type: object
       required: [id, bank_name, account_name, branch, account_number_masked, created_at, updated_at]
       properties:
-        id: { type: integer }
+        id:
+          type: string
+          description: Public id of the bank account (`bnkac_…`). An integer before be-suqo #1725.
         bank_name: { type: string }
         account_name: { type: string }
         branch: { type: string }

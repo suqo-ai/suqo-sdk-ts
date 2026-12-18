@@ -207,7 +207,7 @@ const mockWebhook = {
 };
 
 const mockBankAccount = {
-  id: 42,
+  id: "bnkac_7f3a2c",
   bank_name: "Nabil Bank",
   account_name: "Himalayan Tea Pvt. Ltd.",
   branch: "Kathmandu",
@@ -552,12 +552,12 @@ export const handlers: HttpHandler[] = [
 
   http.get(`${SANDBOX_BASE_URL}/api/v1/bank-accounts/:id/`, async ({ request, params }) => {
     await capture(request);
-    return HttpResponse.json({ ...mockBankAccount, id: Number(params.id) });
+    return HttpResponse.json({ ...mockBankAccount, id: params.id });
   }),
 
   http.patch(`${SANDBOX_BASE_URL}/api/v1/bank-accounts/:id/`, async ({ request, params }) => {
     await capture(request);
-    return HttpResponse.json({ ...mockBankAccount, id: Number(params.id) });
+    return HttpResponse.json({ ...mockBankAccount, id: params.id });
   }),
 
   http.delete(`${SANDBOX_BASE_URL}/api/v1/bank-accounts/:id/`, async ({ request }) => {

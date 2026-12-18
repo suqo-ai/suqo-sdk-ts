@@ -542,13 +542,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/bank-accounts/{id}/": {
+    "/api/v1/bank-accounts/{public_id}/": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The bank account's `id`. */
-                id: components["parameters"]["BankAccountId"];
+                /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+                public_id: components["parameters"]["BankAccountId"];
             };
             cookie?: never;
         };
@@ -575,13 +575,13 @@ export interface paths {
         patch: operations["updateBankAccount"];
         trace?: never;
     };
-    "/api/v1/bank-accounts/{id}/send-otp/": {
+    "/api/v1/bank-accounts/{public_id}/send-otp/": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The bank account's `id`. */
-                id: components["parameters"]["BankAccountId"];
+                /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+                public_id: components["parameters"]["BankAccountId"];
             };
             cookie?: never;
         };
@@ -1273,7 +1273,8 @@ export interface components {
             code?: "pending_payout_request_exists" | "bank_account_not_found" | "bank_account_not_verified" | "no_transactions_due" | "payout_below_minimum";
         };
         BankAccount: {
-            id: number;
+            /** @description Public id of the bank account (`bnkac_…`). An integer before be-suqo */
+            id: string;
             bank_name: string;
             account_name: string;
             branch: string;
@@ -1741,8 +1742,8 @@ export interface components {
         PageSize: number;
         /** @description A payment method's `payment_type_id` from the BYOP payment-method list. */
         PaymentMethodId: string;
-        /** @description The bank account's `id`. */
-        BankAccountId: number;
+        /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+        BankAccountId: string;
     };
     requestBodies: never;
     headers: never;
@@ -2928,8 +2929,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The bank account's `id`. */
-                id: components["parameters"]["BankAccountId"];
+                /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+                public_id: components["parameters"]["BankAccountId"];
             };
             cookie?: never;
         };
@@ -2954,8 +2955,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The bank account's `id`. */
-                id: components["parameters"]["BankAccountId"];
+                /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+                public_id: components["parameters"]["BankAccountId"];
             };
             cookie?: never;
         };
@@ -2993,8 +2994,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The bank account's `id`. */
-                id: components["parameters"]["BankAccountId"];
+                /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+                public_id: components["parameters"]["BankAccountId"];
             };
             cookie?: never;
         };
@@ -3039,8 +3040,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The bank account's `id`. */
-                id: components["parameters"]["BankAccountId"];
+                /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+                public_id: components["parameters"]["BankAccountId"];
             };
             cookie?: never;
         };

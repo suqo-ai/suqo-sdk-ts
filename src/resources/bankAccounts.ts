@@ -1,12 +1,12 @@
 import type { HttpClient } from "../http/HttpClient.js";
 import type { BankAccount, CreateBankAccountParams, UpdateBankAccountParams } from "../models/index.js";
-import { SuqoConfigError } from "../errors/index.js";
+import { assertPathId } from "../utils/index.js";
 
 /** No trailing slash here; `HttpClient`/`buildUrl` guarantees it. */
 const BANK_ACCOUNTS_PATH = "/api/v1/bank-accounts";
 
 interface WireBankAccount {
-  id: number;
+  id: string;
   bank_name: string;
   account_name: string;
   branch: string;
@@ -40,12 +40,10 @@ function serializeDetails(params: Partial<CreateBankAccountParams>): Record<stri
   return wire;
 }
 
-/** The id is an integer; anything else (`NaN`, `1.5`, a string) would build the wrong URL. */
-function idPath(id: number, method: string, suffix = ""): string {
-  if (!Number.isSafeInteger(id) || id < 1) {
-    throw new SuqoConfigError(`${method}() requires a positive integer id`);
-  }
-  return `${BANK_ACCOUNTS_PATH}/${id}${suffix}`;
+/** The id is the `bnkac_…` public id (be-suqo #1725); `""`, `"."` and `".."` would build the wrong URL. */
+function idPath(id: string, method: string, suffix = ""): string {
+  assertPathId(id, method);
+  return `${BANK_ACCOUNTS_PATH}/${encodeURIComponent(id)}${suffix}`;
 }
 
 /**
@@ -82,7 +80,7 @@ export class BankAccountsResource {
   }
 
   /** One bank account by its `id`. */
-  async retrieve(id: number): Promise<BankAccount> {
+  async retrieve(id: string): Promise<BankAccount> {
     const wire = await this.#http.request<WireBankAccount>({
       method: "GET",
       path: idPath(id, "bankAccounts.retrieve"),
@@ -97,7 +95,7 @@ export class BankAccountsResource {
    * `bank_account_has_active_payout`). Rate-limited (`RateLimitError`). Not auto-retryable
    * (SDK-SPEC.md §8, §12).
    */
-  async update(id: number, params: UpdateBankAccountParams): Promise<BankAccount> {
+  async update(id: string, params: UpdateBankAccountParams): Promise<BankAccount> {
     const path = idPath(id, "bankAccounts.update");
     const wire = await this.#http.request<WireBankAccount, unknown>({
       method: "PATCH",
@@ -111,7 +109,7 @@ export class BankAccountsResource {
    * Removes the account. A pending payout refuses it (`rawBody.code`
    * `bank_account_has_active_payout`). Not auto-retryable (SDK-SPEC.md §8, §12).
    */
-  async delete(id: number): Promise<void> {
+  async delete(id: string): Promise<void> {
     await this.#http.request<undefined>({ method: "DELETE", path: idPath(id, "bankAccounts.delete") });
   }
 
@@ -121,7 +119,7 @@ export class BankAccountsResource {
    * previous code. No verified email: `rawBody.code` `no_verified_email`. Rate-limited
    * (`RateLimitError`). Not auto-retryable (SDK-SPEC.md §8, §12).
    */
-  async sendOtp(id: number): Promise<void> {
+  async sendOtp(id: string): Promise<void> {
     await this.#http.request<unknown>({ method: "POST", path: idPath(id, "bankAccounts.sendOtp", "/send-otp") });
   }
 }

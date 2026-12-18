@@ -234,7 +234,7 @@ describe("contract: response decoding", () => {
 
   it("bankAccounts.list()/create()/update() decode camelCase with an integer id; delete()/sendOtp() resolve to undefined", async () => {
     const [account] = await client().bankAccounts.list();
-    expect(account).toMatchObject({ id: 42, bankName: "Nabil Bank", accountNumberMasked: "****4521" });
+    expect(account).toMatchObject({ id: "bnkac_7f3a2c", bankName: "Nabil Bank", accountNumberMasked: "****4521" });
     expect(account).not.toHaveProperty("account_number_masked");
 
     const created = await client().bankAccounts.create({
@@ -246,11 +246,11 @@ describe("contract: response decoding", () => {
     expect(created.verifiedAt).toBeNull();
     expect(created.accountNumberMasked).toBe("0123456789");
 
-    const updated = await client().bankAccounts.update(7, { code: "123456" });
-    expect(updated.id).toBe(7);
+    const updated = await client().bankAccounts.update("bnkac_7", { code: "123456" });
+    expect(updated.id).toBe("bnkac_7");
 
-    await expect(client().bankAccounts.delete(7)).resolves.toBeUndefined();
-    await expect(client().bankAccounts.sendOtp(7)).resolves.toBeUndefined();
+    await expect(client().bankAccounts.delete("bnkac_7")).resolves.toBeUndefined();
+    await expect(client().bankAccounts.sendOtp("bnkac_7")).resolves.toBeUndefined();
   });
 
   it("products.list() decodes productImage as camelCase image objects", async () => {
