@@ -72,12 +72,12 @@ tags:
   - name: SubSellers
     description: >
       Register the businesses your account acts for, or ask an existing SUQO business for consent,
-      resubmit their KYC, and set your cut on their BYOP payments. Send a sub-seller's `id` as the
+      resubmit their KYC, and set your MDR on their BYOP payments. Send a sub-seller's `id` as the
       `Suqo-Account` header to run any other call as that business. These routes refuse the header
       themselves.
   - name: FeeInvoices
     description: >
-      The monthly BYOP fee invoices on your sub-seller links — yours for your cut, and SUQO's.
+      The monthly BYOP fee invoices on your sub-seller links — yours for your MDR, and SUQO's.
   - name: NotificationSettings
     description: >
       Your buyer email/SMS override for the sub-seller selected by `Suqo-Account`.
@@ -495,7 +495,8 @@ paths:
         cannot be renewed (bare-list 400). When the buyer's renewal credit
         pays the whole renewal, no session is opened: a 200 with
         `code: covered_by_credit` instead of the 201, and the subscription
-        renews by itself on `auto_renews_on`.
+        renews by itself on `auto_renews_on`. A deleted (removed)
+        subscription answers 404 (be-suqo #1736).
 
         NOTE (write op): not auto-retryable until idempotency ships.
       requestBody:
@@ -1392,7 +1393,7 @@ paths:
         '403': { $ref: '#/components/responses/SubSellerForbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
 
-  /api/v1/sub-sellers/{public_id}/kyc/:
+  /api/v1/sub-sellers/{user_public_id}/kyc/:
     patch:
       operationId: resubmitSubSellerKyc
       tags: [SubSellers]
@@ -1408,7 +1409,7 @@ paths:
 
         NOTE (write op): not auto-retried by the SDK.
       parameters:
-        - name: public_id
+        - name: user_public_id
           in: path
           required: true
           schema: { type: string }
@@ -1436,68 +1437,77 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
 
-  /api/v1/sub-sellers/{public_id}/cut/:
+  /api/v1/sub-sellers/{user_public_id}/mdr/:
     parameters:
-      - name: public_id
+      - name: user_public_id
         in: path
         required: true
         schema: { type: string }
-        description: The sub-seller's `usr_…` id.
+        description: >
+          The sub-seller's `usr_…` id, as returned in `SubSeller.id` (the
+          same value you send as `Suqo-Account` under `withAccount()`).
     get:
-      operationId: retrieveSubSellerCut
+      operationId: retrieveSubSellerMdr
       tags: [SubSellers]
-      summary: Retrieve your cut on a sub-seller
+      summary: Get a sub-seller's MDR
       description: >
-        Your cut on one active sub-seller's BYOP payments. Both fields null
-        when none is set. Refused with the `Suqo-Account` header; needs your
-        own KYC verified. be-suqo ExternalTenantCutView (#1725), which has no
-        Swagger docs of its own: drf_yasg documents it from the serializer.
+        Your MDR (merchant discount rate) on one active sub-seller's BYOP
+        payments made through your account. Both fields null when none is
+        set. Refused with the `Suqo-Account` header; needs your own KYC
+        verified. be-suqo ExternalTenantMdrView / `SUB_SELLER_MDR_DOCS`
+        (#1740, renamed from `/cut/`). Swagger operationId
+        `sub-sellers_mdr_read`.
       responses:
         '200':
-          description: The cut.
+          description: The MDR.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SubSellerCut' }
-              example: { cut_type: percent, cut_value: "2.50" }
+              schema: { $ref: '#/components/schemas/SubSellerMdr' }
+              example: { mdr_type: percent, mdr_value: "2.50" }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/SubSellerForbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-    put:
-      operationId: updateSubSellerCut
+    patch:
+      operationId: updateSubSellerMdr
       tags: [SubSellers]
-      summary: Set your cut on a sub-seller
+      summary: Set a sub-seller's MDR
       description: >
-        Sets or clears (both null) your cut on one active sub-seller's BYOP
-        payments. A full overwrite; PATCH is not allowed
-        (`http_method_names`). Refused with the `Suqo-Account` header; needs
-        your own KYC verified.
+        Sets or clears (both null) your MDR on one active sub-seller's BYOP
+        payments. A partial update: only the fields you send change, and the
+        result must still have both set or both null. PUT is not allowed
+        (`http_method_names`). A change applies to later payments; fees
+        already recorded keep their MDR. Refused with the `Suqo-Account`
+        header; needs your own KYC verified. Swagger operationId
+        `sub-sellers_mdr_partial_update`.
 
         NOTE (write op): not auto-retried by the SDK.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdateSubSellerCutRequest' }
-            example: { cut_type: percent, cut_value: "2.50" }
+            schema: { $ref: '#/components/schemas/UpdateSubSellerMdrRequest' }
+            example: { mdr_type: percent, mdr_value: "2.50" }
       responses:
         '200':
-          description: The cut as saved.
+          description: The MDR as saved.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SubSellerCut' }
+              schema: { $ref: '#/components/schemas/SubSellerMdr' }
         '400':
           description: >
-            `cut_type` does not match the SUQO fee type (keyed `cut_type`), or a
-            lone type or value, a negative value, or a percent over 100 (keyed
-            `non_field_errors`).
+            `mdr_type` does not match the SUQO fee type (keyed `mdr_type`), a
+            negative `mdr_value` (keyed `mdr_value`), or only one of the two
+            set, or a percent over 100 (keyed `non_field_errors`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FieldError' }
               examples:
                 type:
-                  value: { cut_type: ["Must match the SUQO fee type (percent)."] }
-                constraint:
-                  value: { non_field_errors: ["A percent cut_value must be at most 100."] }
+                  value: { mdr_type: ["Must match the SUQO fee type (percent)."] }
+                pair:
+                  value: { non_field_errors: ["Set the type and a value of 0 or more together, or neither."] }
+                percent:
+                  value: { non_field_errors: ["A percent value must be at most 100."] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/SubSellerForbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1508,7 +1518,7 @@ paths:
       tags: [FeeInvoices]
       summary: List fee invoices
       description: >
-        Fee invoices you issued for your cut, plus SUQO's on your sub-seller
+        Fee invoices you issued for your MDR, plus SUQO's on your sub-seller
         links, newest period first. Paginated. Refused with the
         `Suqo-Account` header; needs your own KYC verified. be-suqo
         ExternalFeeInvoiceListView (#1725), no Swagger docs of its own.
@@ -2629,26 +2639,27 @@ components:
         you_pay: { type: string, format: decimal, description: Always "0.00" here. }
         credit_left: { type: string, format: decimal }
 
-    SubSellerCut:
+    SubSellerMdr:
       type: object
       description: >
-        The parent's cut on one sub-seller's BYOP payments. Both null = no cut.
-        be-suqo ExternalTenantCutSerializer (company.Tenant cut_type/cut_value).
+        The parent's MDR on one sub-seller's BYOP payments. Both null = no MDR.
+        be-suqo ExternalTenantMdrSerializer (stored as company.Tenant
+        cut_type/cut_value).
       properties:
-        cut_type: { type: [string, 'null'], enum: [percent, fixed, null] }
-        cut_value: { type: [string, 'null'], format: decimal, description: "max_digits 14, 2 places." }
+        mdr_type: { type: [string, 'null'], enum: [percent, fixed, null], description: "`FeeType`; same type as the sub-seller's SUQO fee." }
+        mdr_value: { type: [string, 'null'], format: decimal, description: "max_digits 14, 2 places, min 0. 0-100 for percent, NPR for fixed." }
 
-    UpdateSubSellerCutRequest:
+    UpdateSubSellerMdrRequest:
       type: object
-      required: [cut_type, cut_value]
       description: >
-        Full overwrite. Set both, or both null to clear. `cut_type` must match
-        the SUQO platform fee type on that sub-seller (Tenant.clean);
-        `cut_value` is 0 or more, and at most 100 for `percent` (DB
-        constraints, reported under `non_field_errors`).
+        Partial update (PATCH): send either field or both. The saved result
+        must have both set, or both null (no MDR). `mdr_type` must match the
+        SUQO platform fee type on that sub-seller (Tenant.clean); `mdr_value`
+        is 0 or more, and at most 100 for `percent` (DB constraints, reported
+        under `non_field_errors`).
       properties:
-        cut_type: { type: [string, 'null'], enum: [percent, fixed, null] }
-        cut_value: { type: [string, 'null'], format: decimal }
+        mdr_type: { type: [string, 'null'], enum: [percent, fixed, null] }
+        mdr_value: { type: [string, 'null'], format: decimal, minimum: 0 }
 
     FeeInvoice:
       type: object

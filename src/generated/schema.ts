@@ -206,7 +206,7 @@ export interface paths {
         put?: never;
         /**
          * Renew a subscription
-         * @description Opens a checkout session for the next payment on one of your own subscriptions, reusing its customer and billing period (or inline item). Note the SINGULAR `subscription` in the path — that is the real route. A cancelled or archived subscription, or a paid one-time purchase, cannot be renewed (bare-list 400). When the buyer's renewal credit pays the whole renewal, no session is opened: a 200 with `code: covered_by_credit` instead of the 201, and the subscription renews by itself on `auto_renews_on`.
+         * @description Opens a checkout session for the next payment on one of your own subscriptions, reusing its customer and billing period (or inline item). Note the SINGULAR `subscription` in the path — that is the real route. A cancelled or archived subscription, or a paid one-time purchase, cannot be renewed (bare-list 400). When the buyer's renewal credit pays the whole renewal, no session is opened: a 200 with `code: covered_by_credit` instead of the 201, and the subscription renews by itself on `auto_renews_on`. A deleted (removed) subscription answers 404 (be-suqo #1736).
          *     NOTE (write op): not auto-retryable until idempotency ships.
          */
         post: operations["renewSubscription"];
@@ -661,7 +661,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/sub-sellers/{public_id}/kyc/": {
+    "/api/v1/sub-sellers/{user_public_id}/kyc/": {
         parameters: {
             query?: never;
             header?: never;
@@ -682,32 +682,32 @@ export interface paths {
         patch: operations["resubmitSubSellerKyc"];
         trace?: never;
     };
-    "/api/v1/sub-sellers/{public_id}/cut/": {
+    "/api/v1/sub-sellers/{user_public_id}/mdr/": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The sub-seller's `usr_…` id. */
-                public_id: string;
+                /** @description The sub-seller's `usr_…` id, as returned in `SubSeller.id` (the same value you send as `Suqo-Account` under `withAccount()`). */
+                user_public_id: string;
             };
             cookie?: never;
         };
         /**
-         * Retrieve your cut on a sub-seller
-         * @description Your cut on one active sub-seller's BYOP payments. Both fields null when none is set. Refused with the `Suqo-Account` header; needs your own KYC verified. be-suqo ExternalTenantCutView (#1725), which has no Swagger docs of its own: drf_yasg documents it from the serializer.
+         * Get a sub-seller's MDR
+         * @description Your MDR (merchant discount rate) on one active sub-seller's BYOP payments made through your account. Both fields null when none is set. Refused with the `Suqo-Account` header; needs your own KYC verified. be-suqo ExternalTenantMdrView / `SUB_SELLER_MDR_DOCS` (#1740, renamed from `/cut/`). Swagger operationId `sub-sellers_mdr_read`.
          */
-        get: operations["retrieveSubSellerCut"];
-        /**
-         * Set your cut on a sub-seller
-         * @description Sets or clears (both null) your cut on one active sub-seller's BYOP payments. A full overwrite; PATCH is not allowed (`http_method_names`). Refused with the `Suqo-Account` header; needs your own KYC verified.
-         *     NOTE (write op): not auto-retried by the SDK.
-         */
-        put: operations["updateSubSellerCut"];
+        get: operations["retrieveSubSellerMdr"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set a sub-seller's MDR
+         * @description Sets or clears (both null) your MDR on one active sub-seller's BYOP payments. A partial update: only the fields you send change, and the result must still have both set or both null. PUT is not allowed (`http_method_names`). A change applies to later payments; fees already recorded keep their MDR. Refused with the `Suqo-Account` header; needs your own KYC verified. Swagger operationId `sub-sellers_mdr_partial_update`.
+         *     NOTE (write op): not auto-retried by the SDK.
+         */
+        patch: operations["updateSubSellerMdr"];
         trace?: never;
     };
     "/api/v1/fee-invoices/": {
@@ -719,7 +719,7 @@ export interface paths {
         };
         /**
          * List fee invoices
-         * @description Fee invoices you issued for your cut, plus SUQO's on your sub-seller links, newest period first. Paginated. Refused with the `Suqo-Account` header; needs your own KYC verified. be-suqo ExternalFeeInvoiceListView (#1725), no Swagger docs of its own.
+         * @description Fee invoices you issued for your MDR, plus SUQO's on your sub-seller links, newest period first. Paginated. Refused with the `Suqo-Account` header; needs your own KYC verified. be-suqo ExternalFeeInvoiceListView (#1725), no Swagger docs of its own.
          */
         get: operations["listFeeInvoices"];
         put?: never;
@@ -1455,22 +1455,25 @@ export interface components {
             /** Format: decimal */
             credit_left?: string;
         };
-        /** @description The parent's cut on one sub-seller's BYOP payments. Both null = no cut. be-suqo ExternalTenantCutSerializer (company.Tenant cut_type/cut_value). */
-        SubSellerCut: {
-            /** @enum {string|null} */
-            cut_type?: "percent" | "fixed" | null;
+        /** @description The parent's MDR on one sub-seller's BYOP payments. Both null = no MDR. be-suqo ExternalTenantMdrSerializer (stored as company.Tenant cut_type/cut_value). */
+        SubSellerMdr: {
+            /**
+             * @description `FeeType`; same type as the sub-seller's SUQO fee.
+             * @enum {string|null}
+             */
+            mdr_type?: "percent" | "fixed" | null;
             /**
              * Format: decimal
-             * @description max_digits 14, 2 places.
+             * @description max_digits 14, 2 places, min 0. 0-100 for percent, NPR for fixed.
              */
-            cut_value?: string | null;
+            mdr_value?: string | null;
         };
-        /** @description Full overwrite. Set both, or both null to clear. `cut_type` must match the SUQO platform fee type on that sub-seller (Tenant.clean); `cut_value` is 0 or more, and at most 100 for `percent` (DB constraints, reported under `non_field_errors`). */
-        UpdateSubSellerCutRequest: {
+        /** @description Partial update (PATCH): send either field or both. The saved result must have both set, or both null (no MDR). `mdr_type` must match the SUQO platform fee type on that sub-seller (Tenant.clean); `mdr_value` is 0 or more, and at most 100 for `percent` (DB constraints, reported under `non_field_errors`). */
+        UpdateSubSellerMdrRequest: {
             /** @enum {string|null} */
-            cut_type: "percent" | "fixed" | null;
+            mdr_type?: "percent" | "fixed" | null;
             /** Format: decimal */
-            cut_value: string | null;
+            mdr_value?: string | null;
         };
         /** @description be-suqo ExternalFeeInvoiceSerializer (company.FeeInvoice). */
         FeeInvoice: {
@@ -3211,7 +3214,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The sub-seller's `usr_…` id. */
-                public_id: string;
+                user_public_id: string;
             };
             cookie?: never;
         };
@@ -3252,19 +3255,19 @@ export interface operations {
             429: components["responses"]["RateLimited"];
         };
     };
-    retrieveSubSellerCut: {
+    retrieveSubSellerMdr: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The sub-seller's `usr_…` id. */
-                public_id: string;
+                /** @description The sub-seller's `usr_…` id, as returned in `SubSeller.id` (the same value you send as `Suqo-Account` under `withAccount()`). */
+                user_public_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The cut. */
+            /** @description The MDR. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3272,11 +3275,11 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "cut_type": "percent",
-                     *       "cut_value": "2.50"
+                     *       "mdr_type": "percent",
+                     *       "mdr_value": "2.50"
                      *     }
                      */
-                    "application/json": components["schemas"]["SubSellerCut"];
+                    "application/json": components["schemas"]["SubSellerMdr"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -3284,13 +3287,13 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    updateSubSellerCut: {
+    updateSubSellerMdr: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The sub-seller's `usr_…` id. */
-                public_id: string;
+                /** @description The sub-seller's `usr_…` id, as returned in `SubSeller.id` (the same value you send as `Suqo-Account` under `withAccount()`). */
+                user_public_id: string;
             };
             cookie?: never;
         };
@@ -3298,24 +3301,24 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "cut_type": "percent",
-                 *       "cut_value": "2.50"
+                 *       "mdr_type": "percent",
+                 *       "mdr_value": "2.50"
                  *     }
                  */
-                "application/json": components["schemas"]["UpdateSubSellerCutRequest"];
+                "application/json": components["schemas"]["UpdateSubSellerMdrRequest"];
             };
         };
         responses: {
-            /** @description The cut as saved. */
+            /** @description The MDR as saved. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SubSellerCut"];
+                    "application/json": components["schemas"]["SubSellerMdr"];
                 };
             };
-            /** @description `cut_type` does not match the SUQO fee type (keyed `cut_type`), or a lone type or value, a negative value, or a percent over 100 (keyed `non_field_errors`). */
+            /** @description `mdr_type` does not match the SUQO fee type (keyed `mdr_type`), a negative `mdr_value` (keyed `mdr_value`), or only one of the two set, or a percent over 100 (keyed `non_field_errors`). */
             400: {
                 headers: {
                     [name: string]: unknown;
