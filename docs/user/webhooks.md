@@ -67,6 +67,12 @@ The event shapes:
 | `api_key.created` / `api_key.expired` / `api_key.expiring_soon` | `api_key_id`, `name`, `masked_key`, `expires_at` (`null` if the key never expires), `created_at` |
 | `api_key.deleted` | The same, plus `deleted_at` |
 | `kyc.status_changed` | `account_id`, `previous_status`, `current_status`, `rejection_reason` (`null` unless rejected), `changed_at`, `delivery_id`. See [sub-sellers](sub-sellers.md#kyc). |
+| `subscription.plan_changed` | `subscription_id`, `previous_plan`, `new_plan` (each `pbp_id`, `name`, `price`, `interval_type`, `interval_count`), `source` (`prorate_immediately` or `next_billing_date`), `effective_date` (when it actually switched; a paid upgrade's payment time), `credit_added`, `credit_balance` (decimal strings), `new_expiry_date`. Sent on every switch. At-least-once: key on `subscription_id` + `effective_date`. See [subscriptions](subscriptions.md#changing-the-plan). |
+| `subscription.scheduled_change_cancelled` | `subscription_id`, `reason` (`seller_cancelled`, `invalid_target`, `subscription_ended`, `replaced_by_immediate_change`), `pbp_id` or `custom`, `effective_date` (when it would have applied). |
+| `invoice.issued` / `invoice.paid` | `invoice_id` (`SQ-FI-…`), `issuer` (`suqo` or the parent's `usr_…`), `account_id` (who owes it), `period` (`YYYY-MM`), `mode`, `amount`, `paid_amount` (decimal strings), `status` (`open`/`paid`), `paid_at`. Sent to the account that owes it, and for an invoice on a sub-seller link to the parent too. See [sub-sellers](sub-sellers.md#your-mdr-and-fee-invoices). |
+| `invoice.reminder` | `account_id`, `period` (`YYYY-MM`), `days_from_month_end`, `overdue`, `amount_due` (decimal string), `invoice_ids`. Sent to the account that owes the fees only. |
+
+The `subscription.plan_changed`, `subscription.scheduled_change_cancelled` and `invoice.*` types are built from the API's documentation and source; no live delivery has been captured yet.
 
 ### Checkout events — changed in 2.0.0
 

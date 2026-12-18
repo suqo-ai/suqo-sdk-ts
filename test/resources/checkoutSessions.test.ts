@@ -81,7 +81,35 @@ describe("deserializeCheckoutSessionResponse", () => {
       publicId: "cks_test0001",
       expiresAt: "2026-10-05T10:38:16.453690+05:45",
       checkoutUrl: "https://stage.suqo.ai/checkout/cks_test0001",
+      reason: null,
+      proration: null,
+      planSwitch: null,
     });
+  });
+
+  it("decodes reason, proration and plan_switch, turning a numeric decimal into a string", () => {
+    const plan = { pbp_id: null, name: "Custom", price: 1200, interval_type: "month", interval_count: 1 };
+    const result = deserializeCheckoutSessionResponse({
+      ...wireCreated,
+      reason: "plan_change",
+      proration: {
+        type: "upgrade",
+        basis: null,
+        current_daily_rate: 33.3333,
+        new_daily_rate: "40.0000",
+        remaining_days: 10,
+        amount_due: 67,
+        credit_added: "0.00",
+        days_added: 0,
+        new_expiry_date: "2026-12-27",
+      },
+      plan_switch: { old_plan: plan, new_plan: { ...plan, price: null } },
+    });
+    expect([result.reason, result.proration?.currentDailyRate, result.planSwitch?.newPlan.price]).toEqual([
+      "plan_change",
+      "33.3333",
+      null,
+    ]);
   });
 });
 

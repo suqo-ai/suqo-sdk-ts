@@ -12,7 +12,7 @@
  */
 export type { Product, ProductVat, ProductImage, Plan, BillingPeriod, Offer } from "./Product.js";
 export { SubscriptionStatus } from "./Subscription.js";
-export type { Subscription, SubscriptionProduct } from "./Subscription.js";
+export type { Subscription, SubscriptionProduct, ScheduledPlanChange, ScheduledPlanChangeCustom } from "./Subscription.js";
 export type {
   SubscriptionCustomer,
   SubscriptionCustomerBilling,
@@ -28,6 +28,9 @@ export type {
   PlanChangeParams,
   PlanChangeQuote,
   UpdateBillingCycleParams,
+  CoveredByCredit,
+  RenewalCoveredByCredit,
+  SubscriptionRenewal,
 } from "./subscriptionParams.js";
 export type { CreateCustomerParams, UpdateCustomerParams } from "./customerParams.js";
 export type {
@@ -39,6 +42,9 @@ export type {
   CheckoutLineItem,
   CheckoutSeller,
   CheckoutSession,
+  CheckoutSessionProration,
+  PlanSwitch,
+  PlanSwitchPlan,
 } from "./CheckoutSession.js";
 export type {
   Webhook,
@@ -49,6 +55,7 @@ export type {
   WebhookTestDelivery,
 } from "./Webhook.js";
 export type { Payout } from "./Payout.js";
+export type { FeeInvoice } from "./FeeInvoice.js";
 export type { BankAccount, CreateBankAccountParams, UpdateBankAccountParams } from "./BankAccount.js";
 export type { PaymentMethod, ByopCredentials, UpdateByopFeeParams, ByopFee } from "./Byop.js";
 export type {
@@ -58,7 +65,9 @@ export type {
   RegisterSubSellerParams,
   ResubmitSubSellerKycParams,
   SubSellerConsent,
+  SubSellerMdr,
   SubSellerRegistration,
+  UpdateSubSellerMdrParams,
   UploadFile,
   VerifySubSellerConsentParams,
 } from "./SubSeller.js";
@@ -75,6 +84,11 @@ export type {
   ApiKeyExpiredEvent,
   ApiKeyExpiringSoonEvent,
   KycStatusChangedEvent,
+  SubscriptionPlanChangedEvent,
+  SubscriptionScheduledChangeCancelledEvent,
+  InvoiceIssuedEvent,
+  InvoicePaidEvent,
+  InvoiceReminderEvent,
   WebhookEvent,
   WebhookEventType,
 } from "./WebhookEvent.js";

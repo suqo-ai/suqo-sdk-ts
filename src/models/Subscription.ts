@@ -1,4 +1,5 @@
 import type { SubscriptionCustomer } from "./Customer.js";
+import type { IntervalType } from "./wireEnums.js";
 
 /**
  * `Subscription`'s model types (`specs/openapi.yaml` `Subscription`/`SubscriptionProduct`/
@@ -61,6 +62,32 @@ export interface SubscriptionProduct {
   currency: string | null;
 }
 
+/** The price a {@link ScheduledPlanChange} moves onto when you set it inline (`openapi.yaml` `ScheduledPlanChangeCustom`). */
+export interface ScheduledPlanChangeCustom {
+  name: string;
+  /** Decimal string, as you sent it. Never coerced to a number. */
+  amount: string;
+  intervalType: IntervalType;
+  intervalCount: number;
+}
+
+/**
+ * A plan change booked with `prorationMode: "next_billing_date"` (`openapi.yaml`
+ * `ScheduledPlanChange`). The plan switches at `effectiveDate`, and that renewal is charged at the
+ * new price. Cancel it with `subscriptions.cancelScheduledChange(id)` until `locked` is `true`.
+ */
+export interface ScheduledPlanChange {
+  /** The price it moves onto, or `null` when it moves onto an inline price (`custom`). */
+  pbpId: string | null;
+  /** The inline price it moves onto, or `null` when `pbpId` is set. */
+  custom: ScheduledPlanChangeCustom | null;
+  /** When the plan switches: the subscription's current expiry. Kept as sent. */
+  effectiveDate: string;
+  /** `true` once a renewal was paid at the new price; the change can no longer be cancelled. */
+  locked: boolean;
+  createdAt: string;
+}
+
 /** A seller's subscription (`openapi.yaml` `Subscription`). */
 export interface Subscription {
   subscriptionId: string;
@@ -76,5 +103,17 @@ export interface Subscription {
   currentPeriodEnd: string | null;
   /** The date this subscription bills next (same value as `currentPeriodEnd`). */
   nextBillingCycle: string | null;
+  /**
+   * The plan change booked for the next billing date, or `null`. Set by
+   * `subscriptions.change(id, { ..., prorationMode: "next_billing_date" })`.
+   */
+  scheduledChange: ScheduledPlanChange | null;
+  /**
+   * Renewal credit, a decimal string with two places (`"0.00"` when none). A downgrade whose unused
+   * value is more than the new price keeps the rest here, and renewals spend it automatically. It
+   * survives cancel and resume, is lost when the subscription expires or is finally cancelled, and is
+   * never refunded.
+   */
+  creditBalance: string;
   createdAt: string;
 }

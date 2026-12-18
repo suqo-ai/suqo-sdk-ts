@@ -4,8 +4,10 @@
  * Read-only by default: lists your sub-sellers and their KYC status. Set SUQO_SUB_SELLER_ID to act
  * as one — it lists that business's products and reads your buyer-notification settings for it.
  * Also set SUQO_BUYER_EMAIL and/or SUQO_BUYER_SMS to `on` or `off` to change those settings (they
- * govern only your own sales of that business). Registering, consent and KYC resubmission are in
- * register-sub-seller.ts. Your account must be KYC-verified.
+ * govern only your own sales of that business). It also reads your MDR on that business's BYOP
+ * payments; set SUQO_MDR_TYPE (`percent`/`fixed`) and SUQO_MDR_VALUE to change it, or
+ * SUQO_MDR_TYPE=clear to remove it. Your fee invoices are listed last. Registering, consent and KYC
+ * resubmission are in register-sub-seller.ts. Your account must be KYC-verified.
  *
  * Run with a sandbox key — either inline, or via a .env file (see examples/README.md):
  *   SUQO_API_KEY=su_test_key_... npx tsx examples/sub-sellers.ts
@@ -24,6 +26,18 @@ for await (const s of suqo.subSellers.autoPaging()) {
 
 const subSellerId = process.env.SUQO_SUB_SELLER_ID;
 if (subSellerId) {
+  // Your MDR is managed from your own client, not withAccount().
+  let mdr = await suqo.subSellers.retrieveMdr(subSellerId);
+  console.log(`\nYour MDR on ${subSellerId}: ${mdr.mdrType ? `${mdr.mdrValue} (${mdr.mdrType})` : "none"}`);
+  const mdrType = process.env.SUQO_MDR_TYPE;
+  if (mdrType === "clear") {
+    mdr = await suqo.subSellers.updateMdr(subSellerId, { mdrType: null, mdrValue: null });
+    console.log("MDR cleared.");
+  } else if (mdrType === "percent" || mdrType === "fixed") {
+    mdr = await suqo.subSellers.updateMdr(subSellerId, { mdrType, mdrValue: requireEnv("SUQO_MDR_VALUE") });
+    console.log(`MDR set: ${mdr.mdrValue} (${mdr.mdrType})`);
+  }
+
   // A new client that sends Suqo-Account on every call; `suqo` itself is unchanged.
   const shop = suqo.withAccount(subSellerId);
   try {
@@ -55,6 +69,10 @@ if (subSellerId) {
       console.error(`\nKYC not verified yet: ${err.message}`);
     else throw err;
   }
+}
+
+for await (const invoice of suqo.feeInvoices.autoPaging()) {
+  console.log(`${invoice.number}  ${invoice.period}  from ${invoice.issuer} to ${invoice.payer}  ${invoice.amount}  ${invoice.status}`);
 }
 
 /** `on` → true, `off` → false, unset → undefined; anything else is a mistake worth stopping on. */

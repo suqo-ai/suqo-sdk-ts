@@ -56,6 +56,35 @@ const wireSubscription = {
 };
 
 describe("deserializeSubscription", () => {
+  it("decodes a booked plan change and the credit balance", () => {
+    const subscription = deserializeSubscription({
+      ...wireSubscription,
+      credit_balance: "120.50",
+      scheduled_change: {
+        pbp_id: null,
+        custom: { name: "Pro", amount: "1999.00", interval_type: "month", interval_count: 1 },
+        effective_date: "2027-01-09T10:15:00+05:45",
+        locked: false,
+        created_at: "2026-12-09T10:15:00+05:45",
+      },
+    });
+    expect([subscription.creditBalance, subscription.scheduledChange]).toEqual([
+      "120.50",
+      {
+        pbpId: null,
+        custom: { name: "Pro", amount: "1999.00", intervalType: "month", intervalCount: 1 },
+        effectiveDate: "2027-01-09T10:15:00+05:45",
+        locked: false,
+        createdAt: "2026-12-09T10:15:00+05:45",
+      },
+    ]);
+  });
+
+  it("reads a response without scheduled_change or credit_balance as none", () => {
+    const subscription = deserializeSubscription(wireSubscription);
+    expect([subscription.scheduledChange, subscription.creditBalance]).toEqual([null, "0.00"]);
+  });
+
   it("maps every field, renaming client to customer via the serialization boundary", () => {
     const subscription = deserializeSubscription(wireSubscription);
     expect(subscription.subscriptionId).toBe("sub_1");
@@ -312,6 +341,8 @@ describe("SubscriptionsResource", () => {
   });
 
   const wireDowngrade = {
+    current_plan: { pbp_id: "pbp_2", name: "Pro", price: 1500, interval_type: "month", interval_count: 1 },
+    new_plan: { pbp_id: "pbp_1", name: "Basic", price: 1000, interval_type: "month", interval_count: 1 },
     type: "downgrade",
     basis: "current_price",
     current_daily_rate: "50.0000",
@@ -319,9 +350,16 @@ describe("SubscriptionsResource", () => {
     remaining_days: 10,
     amount_due: 0,
     days_added: 5,
+    credit_added: "0.00",
     new_expiry_date: "2026-12-26",
+    effective_date: "2026-12-17T00:00:00+05:45",
+    proration_mode: "prorate_immediately",
+    renewal_amount: null,
     checkout_session_id: null,
     checkout_url: null,
+    reason: null,
+    proration: null,
+    plan_switch: null,
   };
 
   it("change() posts pbp_id alone to /{id}/change/", async () => {
@@ -445,7 +483,92 @@ describe("SubscriptionsResource", () => {
       publicId: "cks_1",
       expiresAt: "2026-10-05T10:38:16+05:45",
       checkoutUrl: "https://stage.suqo.ai/checkout/cks_1",
+      reason: null,
+      proration: null,
+      planSwitch: null,
     });
+  });
+
+  it("renew() resolves RenewalCoveredByCredit on the API's 200 covered_by_credit answer", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        detail: "This renewal is covered by credit and renews automatically on 2026-12-29.",
+        code: "covered_by_credit",
+        covered_by_credit: {
+          today: "2026-12-15",
+          auto_renews_on: "2026-12-29",
+          covered_until: "2026-12-30",
+          plan_name: "Test product",
+          interval_label: "Daily",
+          currency: "NPR",
+          renewal_price: "1000.00",
+          you_pay: "0.00",
+          credit_left: "2000.00",
+        },
+      }),
+    );
+
+    const result = await subscriptions().renew("sub_1");
+
+    expect(result).toEqual({
+      detail: "This renewal is covered by credit and renews automatically on 2026-12-29.",
+      code: "covered_by_credit",
+      coveredByCredit: {
+        today: "2026-12-15",
+        autoRenewsOn: "2026-12-29",
+        coveredUntil: "2026-12-30",
+        planName: "Test product",
+        intervalLabel: "Daily",
+        currency: "NPR",
+        renewalPrice: "1000.00",
+        youPay: "0.00",
+        creditLeft: "2000.00",
+      },
+    });
+  });
+
+  it("change() sends proration_mode only when set", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wireDowngrade));
+
+    await subscriptions().change("sub_1", { pbpId: "pbp_1", prorationMode: "next_billing_date" });
+
+    const [, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(JSON.parse(init?.body as string)).toEqual({ pbp_id: "pbp_1", proration_mode: "next_billing_date" });
+  });
+
+  it("changePreview() decodes a next_billing_date quote's uncalculated fields as null", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        ...wireDowngrade,
+        basis: null,
+        current_daily_rate: null,
+        new_daily_rate: null,
+        remaining_days: null,
+        credit_added: null,
+        days_added: 0,
+        effective_date: "2027-01-09T10:15:00+05:45",
+        proration_mode: "next_billing_date",
+        renewal_amount: 1000,
+      }),
+    );
+
+    const quote = await subscriptions().changePreview("sub_1", { pbpId: "pbp_1", prorationMode: "next_billing_date" });
+
+    expect([quote.currentDailyRate, quote.creditAdded, quote.renewalAmount]).toEqual([null, null, 1000]);
+  });
+
+  it("cancelScheduledChange() sends DELETE to /{id}/scheduled-change/", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await subscriptions().cancelScheduledChange("sub_1");
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect([url, init?.method]).toEqual(["https://test-be.suqo.ai/api/v1/subscriptions/sub_1/scheduled-change/", "DELETE"]);
+  });
+
+  it("cancelScheduledChange() rejects an empty id before any request", async () => {
+    await expect(subscriptions().cancelScheduledChange("")).rejects.toBeInstanceOf(SuqoConfigError);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("renew() surfaces the API's bare-list 400 message (e.g. a cancelled subscription) and never retries", async () => {

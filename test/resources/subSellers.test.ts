@@ -340,3 +340,69 @@ describe("SubSellersResource", () => {
     await expect(subSellers().list()).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 });
+
+describe("SubSellersResource MDR", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("retrieveMdr() GETs /{id}/mdr/ and decodes mdrType/mdrValue", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ mdr_type: "fixed", mdr_value: "5.00" }));
+    const mdr = await subSellers().retrieveMdr("usr_1");
+    expect([lastUrl(), mdr]).toEqual([`${BASE}/usr_1/mdr/`, { mdrType: "fixed", mdrValue: "5.00" }]);
+  });
+
+  it("retrieveMdr() reads no MDR as both null", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ mdr_type: null, mdr_value: null }));
+    await expect(subSellers().retrieveMdr("usr_1")).resolves.toEqual({ mdrType: null, mdrValue: null });
+  });
+
+  it("updateMdr() PATCHes both fields snake_case, nulls included", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ mdr_type: null, mdr_value: null }));
+    await subSellers().updateMdr("usr_1", { mdrType: null, mdrValue: null });
+    expect([lastInit().method, JSON.parse(lastInit().body as string)]).toEqual([
+      "PATCH",
+      { mdr_type: null, mdr_value: null },
+    ]);
+  });
+
+  it("updateMdr() sends only the fields passed", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ mdr_type: "percent", mdr_value: "3.00" }));
+    await subSellers().updateMdr("usr_1", { mdrValue: "3.00" });
+    expect(JSON.parse(lastInit().body as string)).toEqual({ mdr_value: "3.00" });
+  });
+
+  it("updateMdr() refuses an empty update before any request", async () => {
+    await expect(subSellers().updateMdr("usr_1", {})).rejects.toBeInstanceOf(SuqoConfigError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("updateMdr() surfaces a constraint error under fieldErrors.non_field_errors", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ non_field_errors: ["A percent value must be at most 100."] }, 400),
+    );
+    const err = await subSellers().updateMdr("usr_1", { mdrType: "percent", mdrValue: "101" }).catch((e: unknown) => e);
+    expect((err as ValidationError).fieldErrors.non_field_errors).toEqual(["A percent value must be at most 100."]);
+  });
+
+  it("updateMdr() refuses a withAccount() client before any request", async () => {
+    await expect(
+      subSellers("usr_2").updateMdr("usr_1", { mdrType: "fixed", mdrValue: "5" }),
+    ).rejects.toBeInstanceOf(SuqoConfigError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("retrieveMdr() rejects an empty id before any request", async () => {
+    await expect(subSellers().retrieveMdr("")).rejects.toBeInstanceOf(SuqoConfigError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("retrieveMdr() surfaces an id that isn't yours as NotFoundError", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ detail: "Not found." }, 404));
+    await expect(subSellers().retrieveMdr("usr_x")).rejects.toBeInstanceOf(NotFoundError);
+  });
+});

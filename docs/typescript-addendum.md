@@ -136,9 +136,10 @@ suqo.subscriptions.retrieve(id)                             // -> Subscription
 suqo.subscriptions.create({ pbpId, returnUrl, customer })   // -> CreateSubscriptionResponse (legacy)
 suqo.subscriptions.cancel(id)                               // -> MessageResponse
 suqo.subscriptions.resume(id)                               // -> MessageResponse
-suqo.subscriptions.renew(subscriptionId)                    // -> CheckoutSessionResponse
-suqo.subscriptions.changePreview(id, { pbpId } | { name, amount, intervalType, intervalCount }) // -> PlanChangeQuote
-suqo.subscriptions.change(id, { pbpId } | { name, amount, intervalType, intervalCount })        // -> PlanChangeQuote
+suqo.subscriptions.renew(subscriptionId)                    // -> SubscriptionRenewal (CheckoutSessionResponse | RenewalCoveredByCredit)
+suqo.subscriptions.changePreview(id, { pbpId } | { name, amount, intervalType, intervalCount }, + prorationMode?) // -> PlanChangeQuote
+suqo.subscriptions.change(id, { pbpId } | { name, amount, intervalType, intervalCount }, + prorationMode?)        // -> PlanChangeQuote
+suqo.subscriptions.cancelScheduledChange(id)                // -> void (DELETE, 204)
 suqo.subscriptions.updateBillingCycle({ subscriptionId, nextBillingCycle }) // -> MessageResponse
 
 suqo.customers.list({ page?, pageSize? })                   // -> Page<Customer>
@@ -173,6 +174,9 @@ suqo.subSellers.register(params)                            // -> SubSellerRegis
 suqo.subSellers.requestConsent(email)                       // -> SubSellerConsent
 suqo.subSellers.verifyConsent(consentId, { code })          // -> SubSeller
 suqo.subSellers.resubmitKyc(subSellerId, params)            // -> SubSeller (multipart PATCH)
+suqo.subSellers.retrieveMdr(subSellerId)                    // -> SubSellerMdr
+suqo.subSellers.updateMdr(subSellerId, { mdrType?, mdrValue? }) // -> SubSellerMdr (PATCH, both null clears)
+suqo.feeInvoices.list({ page?, pageSize? })                 // -> Page<FeeInvoice>
 suqo.withAccount(subSellerId)                               // -> SuqoClient sending Suqo-Account
 suqo.withAccount(id).notificationSettings.retrieve()        // -> NotificationSettings
 suqo.withAccount(id).notificationSettings.update(params)    // -> NotificationSettings (PATCH)
@@ -187,11 +191,15 @@ suqo.withAccount(id).notificationSettings.update(params)    // -> NotificationSe
 - Writes (`POST`, `PATCH`, `PUT`, `DELETE`) are never retried automatically;
   reads are (spec §8).
 - Wire enums (`intervalType`, `vatType`, `Product.type`,
-  `CheckoutSession.sessionType`, `Payout.status`) are typed as their known values **or** any
+  `CheckoutSession.sessionType`, `reason`, `prorationMode`, `SubSellerMdr.mdrType`,
+  `FeeInvoice.mode`/`status`, `Payout.status`) are typed as their known values **or** any
   string, so a value the API adds later still decodes. Their aliases stay
   internal (`src/models/wireEnums.ts`), not exported.
 - A nullable or non-required wire field decodes to `null` when the API omits
   it, never `undefined`.
+- `subscriptions.renew()` resolves a union: the checkout link (201), or
+  `RenewalCoveredByCredit` (200, `code: "covered_by_credit"`) when renewal credit
+  pays the whole renewal. Narrow with `"checkoutUrl" in result`.
 
 - Method args are **camelCase**; the client maps to the API's snake_case
   (`pbpId` → `pbp_id`, `nextBillingCycle` → `next_billing_cycle`) at the
