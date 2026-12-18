@@ -372,16 +372,20 @@ export const handlers: HttpHandler[] = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // ExternalTenantCutSerializer: cut_type and cut_value, a DecimalField sent as a string.
-  http.get(`${SANDBOX_BASE_URL}/api/v1/sub-sellers/:id/cut/`, async ({ request }) => {
+  // ExternalTenantMdrSerializer: mdr_type and mdr_value (stored as Tenant.cut_*), a DecimalField sent as a string.
+  http.get(`${SANDBOX_BASE_URL}/api/v1/sub-sellers/:id/mdr/`, async ({ request }) => {
     await capture(request);
-    return HttpResponse.json({ cut_type: "percent", cut_value: "2.50" });
+    return HttpResponse.json({ mdr_type: "percent", mdr_value: "2.50" });
   }),
 
-  http.put(`${SANDBOX_BASE_URL}/api/v1/sub-sellers/:id/cut/`, async ({ request }) => {
+  // PATCH, a partial update: an unsent field keeps the stored value.
+  http.patch(`${SANDBOX_BASE_URL}/api/v1/sub-sellers/:id/mdr/`, async ({ request }) => {
     await capture(request);
-    const body = (await request.clone().json()) as { cut_type: string | null; cut_value: string | null };
-    return HttpResponse.json({ cut_type: body.cut_type, cut_value: body.cut_value });
+    const body = (await request.clone().json()) as { mdr_type?: string | null; mdr_value?: string | null };
+    return HttpResponse.json({
+      mdr_type: body.mdr_type === undefined ? "percent" : body.mdr_type,
+      mdr_value: body.mdr_value === undefined ? "2.50" : body.mdr_value,
+    });
   }),
 
   // ExternalFeeInvoiceSerializer, paginated by BasePagination.

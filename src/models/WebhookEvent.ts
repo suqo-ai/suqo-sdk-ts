@@ -272,7 +272,7 @@ export interface SubscriptionScheduledChangeCancelledEvent {
 interface InvoiceWebhookEventBase {
   /** The invoice number (`SQ-FI-…`), the `number` that `feeInvoices.list()` returns. */
   invoice_id: string;
-  /** `"suqo"`, or the parent's `usr_…` id for a parent's cut. */
+  /** `"suqo"`, or the parent's `usr_…` id for a parent's MDR. */
   issuer: string;
   /** The account that owes it (`usr_…`). */
   account_id: string;

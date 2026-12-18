@@ -84,7 +84,7 @@ export class SuqoClient {
   readonly subSellers: SubSellersResource;
   /** Your buyer email/SMS override for the sub-seller a {@link SuqoClient.withAccount} client acts for. */
   readonly notificationSettings: NotificationSettingsResource;
-  /** The monthly BYOP fee invoices on your sub-seller links: the ones you issued for your cut, and SUQO's (SDK-SPEC.md §5, §6). */
+  /** The monthly BYOP fee invoices on your sub-seller links: the ones you issued for your MDR, and SUQO's (SDK-SPEC.md §5, §6). */
   readonly feeInvoices: FeeInvoicesResource;
 
   constructor(options: SuqoClientOptions) {

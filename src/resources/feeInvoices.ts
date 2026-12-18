@@ -35,7 +35,7 @@ export function deserializeFeeInvoice(wire: WireFeeInvoice): FeeInvoice {
 
 /**
  * `client.feeInvoices` (SDK-SPEC.md §5, §6; `openapi.yaml` `listFeeInvoices`). The monthly fee
- * invoices on your sub-seller links: the ones you issued for your cut (`subSellers.updateCut()`),
+ * invoices on your sub-seller links: the ones you issued for your MDR (`subSellers.updateMdr()`),
  * and SUQO's own on those links.
  */
 export class FeeInvoicesResource {

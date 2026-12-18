@@ -65,9 +65,9 @@ export type {
   RegisterSubSellerParams,
   ResubmitSubSellerKycParams,
   SubSellerConsent,
-  SubSellerCut,
+  SubSellerMdr,
   SubSellerRegistration,
-  UpdateSubSellerCutParams,
+  UpdateSubSellerMdrParams,
   UploadFile,
   VerifySubSellerConsentParams,
 } from "./SubSeller.js";

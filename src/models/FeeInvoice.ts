@@ -8,12 +8,12 @@ import type { GatewayMode, Loose } from "./wireEnums.js";
 
 /**
  * A monthly invoice for BYOP platform fees on one of your sub-seller links (`openapi.yaml`
- * `FeeInvoice`): one you issued for your cut, or one SUQO issued for its own fee.
+ * `FeeInvoice`): one you issued for your MDR, or one SUQO issued for its own fee.
  */
 export interface FeeInvoice {
   /** The invoice number, e.g. `"SQ-FI-000123"`; also `invoice_id` on the `invoice.*` webhooks. */
   number: string;
-  /** Who issued it: your own account id (`usr_…`) for your cut, or `"suqo"`. */
+  /** Who issued it: your own account id (`usr_…`) for your MDR, or `"suqo"`. */
   issuer: string;
   /** The sub-seller that owes it (`usr_…`). */
   payer: string;

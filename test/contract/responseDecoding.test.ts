@@ -149,11 +149,17 @@ describe("contract: response decoding", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("subSellers.retrieveCut() decodes cut_type/cut_value as cutType/cutValue", async () => {
-    await expect(client().subSellers.retrieveCut("usr_3f9a1c7be204d58")).resolves.toEqual({
-      cutType: "percent",
-      cutValue: "2.50",
+  it("subSellers.retrieveMdr() decodes mdr_type/mdr_value as mdrType/mdrValue", async () => {
+    await expect(client().subSellers.retrieveMdr("usr_3f9a1c7be204d58")).resolves.toEqual({
+      mdrType: "percent",
+      mdrValue: "2.50",
     });
+  });
+
+  it("subSellers.updateMdr() PATCHes only mdr_value and decodes the saved MDR", async () => {
+    await expect(
+      client().subSellers.updateMdr("usr_3f9a1c7be204d58", { mdrValue: "3.00" }),
+    ).resolves.toEqual({ mdrType: "percent", mdrValue: "3.00" });
   });
 
   it("feeInvoices.list() decodes a page of FeeInvoice in camelCase", async () => {

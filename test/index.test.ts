@@ -36,8 +36,8 @@ import type {
   CoveredByCredit,
   RenewalCoveredByCredit,
   SubscriptionRenewal,
-  SubSellerCut,
-  UpdateSubSellerCutParams,
+  SubSellerMdr,
+  UpdateSubSellerMdrParams,
   FeeInvoice,
   SubscriptionPlanChangedEvent,
   SubscriptionScheduledChangeCancelledEvent,
@@ -122,8 +122,8 @@ describe("public export surface", () => {
     expect([slot, shapes]).toEqual(["expiry", []]);
   });
 
-  it("exports the scheduled-change, renewal-credit, cut, fee-invoice and new webhook event types from the package root", () => {
-    const cut: UpdateSubSellerCutParams = { cutType: null, cutValue: null };
+  it("exports the scheduled-change, renewal-credit, MDR, fee-invoice and new webhook event types from the package root", () => {
+    const mdr: UpdateSubSellerMdrParams = { mdrType: null, mdrValue: null };
     const shapes: [
       ScheduledPlanChange?,
       ScheduledPlanChangeCustom?,
@@ -133,7 +133,7 @@ describe("public export surface", () => {
       CoveredByCredit?,
       RenewalCoveredByCredit?,
       SubscriptionRenewal?,
-      SubSellerCut?,
+      SubSellerMdr?,
       FeeInvoice?,
       SubscriptionPlanChangedEvent?,
       SubscriptionScheduledChangeCancelledEvent?,
@@ -141,7 +141,7 @@ describe("public export surface", () => {
       InvoicePaidEvent?,
       InvoiceReminderEvent?,
     ] = [];
-    expect([cut.cutType, shapes]).toEqual([null, []]);
+    expect([mdr.mdrType, shapes]).toEqual([null, []]);
   });
 
   it("exports the pagination runtime helpers", () => {

@@ -12,9 +12,9 @@ import type {
   ResubmitSubSellerKycParams,
   SubSeller,
   SubSellerConsent,
-  SubSellerCut,
+  SubSellerMdr,
   SubSellerRegistration,
-  UpdateSubSellerCutParams,
+  UpdateSubSellerMdrParams,
   UploadFile,
   VerifySubSellerConsentParams,
 } from "../models/index.js";
@@ -38,16 +38,16 @@ interface WireSubSeller {
   created_at: string;
 }
 
-/** `openapi.yaml`'s `SubSellerCut`. `cut_value` is a decimal string (it may arrive as a number). */
-interface WireSubSellerCut {
-  cut_type?: string | null;
-  cut_value?: string | number | null;
+/** `openapi.yaml`'s `SubSellerMdr`. `mdr_value` is a decimal string (it may arrive as a number). */
+interface WireSubSellerMdr {
+  mdr_type?: string | null;
+  mdr_value?: string | number | null;
 }
 
-function deserializeCut(wire: WireSubSellerCut): SubSellerCut {
+function deserializeMdr(wire: WireSubSellerMdr): SubSellerMdr {
   return {
-    cutType: wire.cut_type ?? null,
-    cutValue: wire.cut_value == null ? null : String(wire.cut_value),
+    mdrType: wire.mdr_type ?? null,
+    mdrValue: wire.mdr_value == null ? null : String(wire.mdr_value),
   };
 }
 
@@ -259,34 +259,42 @@ export class SubSellersResource {
   }
 
   /**
-   * Your cut on one sub-seller's BYOP payments. Both fields are `null` when no cut is set. An id
-   * that isn't one of your active sub-sellers is `NotFoundError`; needs your own KYC verified
-   * (`KycRequiredError`).
+   * Your MDR (merchant discount rate) on one sub-seller's BYOP payments. Both fields are `null`
+   * when no MDR is set. An id that isn't one of your active sub-sellers is `NotFoundError`; needs
+   * your own KYC verified (`KycRequiredError`).
    */
-  async retrieveCut(subSellerId: string): Promise<SubSellerCut> {
-    this.#assertOwnAccount("retrieveCut");
-    assertPathId(subSellerId, "subSellers.retrieveCut");
-    const wire = await this.#http.request<WireSubSellerCut>({
+  async retrieveMdr(subSellerId: string): Promise<SubSellerMdr> {
+    this.#assertOwnAccount("retrieveMdr");
+    assertPathId(subSellerId, "subSellers.retrieveMdr");
+    const wire = await this.#http.request<WireSubSellerMdr>({
       method: "GET",
-      path: `${SUB_SELLERS_PATH}/${encodeURIComponent(subSellerId)}/cut`,
+      path: `${SUB_SELLERS_PATH}/${encodeURIComponent(subSellerId)}/mdr`,
     });
-    return deserializeCut(wire);
+    return deserializeMdr(wire);
   }
 
   /**
-   * Sets your cut on one sub-seller's BYOP payments, or clears it with both fields `null`. A full
-   * overwrite (`PUT`). The type must match SUQO's platform fee type on that sub-seller
-   * (`fieldErrors.cut_type`); a lone type or value, a negative value or a percent over 100 is a
-   * `ValidationError` with `fieldErrors.non_field_errors`. Not auto-retryable (SDK-SPEC.md §8, §12).
+   * Sets your MDR on one sub-seller's BYOP payments, or clears it with both fields `null`. A
+   * partial update (`PATCH`): only the fields you pass are sent, and the saved MDR must end up with
+   * both set or both `null`. The type must match SUQO's platform fee type on that sub-seller
+   * (`fieldErrors.mdr_type`); a negative value is `fieldErrors.mdr_value`; a lone type or value or
+   * a percent over 100 is a `ValidationError` with `fieldErrors.non_field_errors`. A change applies
+   * to later payments only. Not auto-retryable (SDK-SPEC.md §8, §12).
    */
-  async updateCut(subSellerId: string, params: UpdateSubSellerCutParams): Promise<SubSellerCut> {
-    this.#assertOwnAccount("updateCut");
-    assertPathId(subSellerId, "subSellers.updateCut");
-    const wire = await this.#http.request<WireSubSellerCut, unknown>({
-      method: "PUT",
-      path: `${SUB_SELLERS_PATH}/${encodeURIComponent(subSellerId)}/cut`,
-      body: { cut_type: params.cutType, cut_value: params.cutValue },
+  async updateMdr(subSellerId: string, params: UpdateSubSellerMdrParams): Promise<SubSellerMdr> {
+    this.#assertOwnAccount("updateMdr");
+    assertPathId(subSellerId, "subSellers.updateMdr");
+    const body: { mdr_type?: string | null; mdr_value?: string | null } = {};
+    if (params?.mdrType !== undefined) body.mdr_type = params.mdrType;
+    if (params?.mdrValue !== undefined) body.mdr_value = params.mdrValue;
+    if (Object.keys(body).length === 0) {
+      throw new SuqoConfigError("subSellers.updateMdr() needs mdrType, mdrValue or both");
+    }
+    const wire = await this.#http.request<WireSubSellerMdr, unknown>({
+      method: "PATCH",
+      path: `${SUB_SELLERS_PATH}/${encodeURIComponent(subSellerId)}/mdr`,
+      body,
     });
-    return deserializeCut(wire);
+    return deserializeMdr(wire);
   }
 }
