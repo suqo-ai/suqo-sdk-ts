@@ -29,7 +29,7 @@ The SDK wraps exactly the documented API surface:
 | Payouts          | `create`, `list`, `retrieve`                                                                        | Specified       |
 | Bank accounts    | `list`, `create`, `retrieve`, `update`, `delete`, `sendOtp`                                         | Specified       |
 | BYOP             | `listPaymentMethods`, `replaceCredentials`, `updateProcessingFee`                                                | Specified       |
-| Sub-sellers      | `list`, `autoPaging`, `register`, `requestConsent`, `verifyConsent`, `resubmitKyc`, `retrieveCut`, `updateCut`; `client.withAccount(id)` | Specified       |
+| Sub-sellers      | `list`, `autoPaging`, `register`, `requestConsent`, `verifyConsent`, `resubmitKyc`, `retrieveMdr`, `updateMdr`; `client.withAccount(id)` | Specified       |
 | Fee invoices     | `list`, `autoPaging`                                                                                | Specified       |
 | Notification settings | `retrieve`, `update` (on a `withAccount()` client only)                                      | Specified       |
 
@@ -211,10 +211,11 @@ client.subSellers.verifyConsent(consentId, { code })
                  -> SubSeller   (POST /sub-sellers/consent/{consentId}/verify/)
 client.subSellers.resubmitKyc(subSellerId, params)
                  -> SubSeller   (multipart PATCH /sub-sellers/{subSellerId}/kyc/; at least one field)
-client.subSellers.retrieveCut(subSellerId)
-                 -> SubSellerCut { cutType, cutValue }   (GET /sub-sellers/{subSellerId}/cut/)
-client.subSellers.updateCut(subSellerId, { cutType, cutValue })
-                 -> SubSellerCut   (PUT; both null clears; type must match SUQO's fee type)
+client.subSellers.retrieveMdr(subSellerId)
+                 -> SubSellerMdr { mdrType, mdrValue }   (GET /sub-sellers/{subSellerId}/mdr/)
+client.subSellers.updateMdr(subSellerId, { mdrType?, mdrValue? })
+                 -> SubSellerMdr   (PATCH /sub-sellers/{subSellerId}/mdr/, partial; at least one
+                    field; both null clears; type must match SUQO's fee type)
 client.feeInvoices.list({ page?, pageSize? }) / .autoPaging()
                  -> paginated FeeInvoice list (yours and SUQO's on your sub-seller links;
                     refused with Suqo-Account)

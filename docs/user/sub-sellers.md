@@ -34,8 +34,8 @@ Every resource works through `shop` the same way it does on `suqo`. The only exc
 | `requestConsent(email)`                 | `POST /sub-sellers/registration/`        | For a business already on SUQO. See [Adding a business already on SUQO](#adding-a-business-already-on-suqo) |
 | `verifyConsent(consentId, { code })`    | `POST /sub-sellers/consent/{id}/verify/` | Adds the business; resolves the `SubSeller`                                                                 |
 | `resubmitKyc(subSellerId, params)`      | `PATCH /sub-sellers/{id}/kyc/`           | Only the fields you pass. See [KYC](#kyc)                                                                   |
-| `retrieveCut(subSellerId)`              | `GET /sub-sellers/{id}/cut/`             | Your cut on its BYOP payments. See [Your cut and fee invoices](#your-cut-and-fee-invoices)                  |
-| `updateCut(subSellerId, params)`        | `PUT /sub-sellers/{id}/cut/`             | Sets or clears your cut                                                                                     |
+| `retrieveMdr(subSellerId)`              | `GET /sub-sellers/{id}/mdr/`             | Your MDR on its BYOP payments. See [Your MDR and fee invoices](#your-mdr-and-fee-invoices)                  |
+| `updateMdr(subSellerId, params)`        | `PATCH /sub-sellers/{id}/mdr/`           | Sets or clears your MDR; only the fields you pass                                                           |
 
 A `SubSeller` is `{ id, email, legalBusinessName, kyc: { status, rejectionReason, resubmittedAt, verifiedAt }, createdAt }`. Pass its `id` to `withAccount()`.
 
@@ -135,24 +135,25 @@ await shop.notificationSettings.update({ buyerSmsNotificationsEnabled: false });
 - **Needs an account.** On a client without one, both methods throw `SuqoConfigError`.
 - **Needs the sub-seller's KYC.** If the sub-seller isn't KYC-verified, both methods throw `KycRequiredError`.
 
-## Your cut and fee invoices
+## Your MDR and fee invoices
 
-You can take a cut of a sub-seller's BYOP payments, on top of SUQO's platform fee. SUQO invoices it to the sub-seller monthly on your behalf.
+You can set an MDR (merchant discount rate) on a sub-seller's BYOP payments made through your account, on top of SUQO's platform fee. SUQO invoices it to the sub-seller monthly on your behalf.
 
 ```ts
-await suqo.subSellers.updateCut(subSeller.id, { cutType: "percent", cutValue: "2.50" });
-await suqo.subSellers.retrieveCut(subSeller.id); // { cutType: "percent", cutValue: "2.50" }
-await suqo.subSellers.updateCut(subSeller.id, { cutType: null, cutValue: null }); // no cut
+await suqo.subSellers.updateMdr(subSeller.id, { mdrType: "percent", mdrValue: "2.50" });
+await suqo.subSellers.retrieveMdr(subSeller.id); // { mdrType: "percent", mdrValue: "2.50" }
+await suqo.subSellers.updateMdr(subSeller.id, { mdrType: null, mdrValue: null }); // no MDR
 
 for await (const invoice of suqo.feeInvoices.autoPaging()) {
   invoice.number;  // "SQ-FI-000123"
-  invoice.issuer;  // your own usr_… id for your cut, or "suqo"
+  invoice.issuer;  // your own usr_… id for your MDR, or "suqo"
   invoice.payer;   // the sub-seller's usr_… id
   invoice.status;  // "open" | "paid"
 }
 ```
 
-- **Same type as SUQO's fee.** `cutType` is `percent` or `fixed` (NPR per payment) and must match the type of SUQO's platform fee on that sub-seller; otherwise `ValidationError` with `fieldErrors.cut_type`.
-- **Both or neither.** Set `cutType` and `cutValue` together, or both `null`. A lone one, a negative value or a percent over 100 is a `ValidationError` under `fieldErrors.non_field_errors`. `cutValue` is a decimal string.
-- **Invoices.** `feeInvoices.list()` returns the invoices you issued for your cut and SUQO's own on your sub-seller links, newest period first. Amounts are decimal strings with three places; `period` is the first day of the month the fees were taken in. Follow them with the `invoice.issued` and `invoice.paid` [webhooks](webhooks.md#event-payloads).
+- **Same type as SUQO's fee.** `mdrType` is `percent` or `fixed` (NPR per payment) and must match the type of SUQO's platform fee on that sub-seller; otherwise `ValidationError` with `fieldErrors.mdr_type`.
+- **Both or neither.** `updateMdr()` is a partial update (`PATCH`): it sends only the fields you pass, so you can change just `mdrValue` once a type is set. The saved MDR must have both set, or both `null`. Leaving only one set, or a percent over 100, is a `ValidationError` under `fieldErrors.non_field_errors`; a negative value is `fieldErrors.mdr_value`. Passing neither throws `SuqoConfigError`. `mdrValue` is a decimal string.
+- **Later payments only.** A change applies to payments made after it; fees already recorded keep the MDR they were taken with.
+- **Invoices.** `feeInvoices.list()` returns the invoices you issued for your MDR and SUQO's own on your sub-seller links, newest period first. Amounts are decimal strings with three places; `period` is the first day of the month the fees were taken in. Follow them with the `invoice.issued` and `invoice.paid` [webhooks](webhooks.md#event-payloads).
 - **Your own account only.** Like the other `subSellers` methods, these and `feeInvoices` throw `SuqoConfigError` on a `withAccount()` client, and need your own KYC verified (`KycRequiredError`).

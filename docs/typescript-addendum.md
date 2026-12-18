@@ -174,8 +174,8 @@ suqo.subSellers.register(params)                            // -> SubSellerRegis
 suqo.subSellers.requestConsent(email)                       // -> SubSellerConsent
 suqo.subSellers.verifyConsent(consentId, { code })          // -> SubSeller
 suqo.subSellers.resubmitKyc(subSellerId, params)            // -> SubSeller (multipart PATCH)
-suqo.subSellers.retrieveCut(subSellerId)                    // -> SubSellerCut
-suqo.subSellers.updateCut(subSellerId, { cutType, cutValue }) // -> SubSellerCut (PUT, both null clears)
+suqo.subSellers.retrieveMdr(subSellerId)                    // -> SubSellerMdr
+suqo.subSellers.updateMdr(subSellerId, { mdrType?, mdrValue? }) // -> SubSellerMdr (PATCH, both null clears)
 suqo.feeInvoices.list({ page?, pageSize? })                 // -> Page<FeeInvoice>
 suqo.withAccount(subSellerId)                               // -> SuqoClient sending Suqo-Account
 suqo.withAccount(id).notificationSettings.retrieve()        // -> NotificationSettings
@@ -191,7 +191,7 @@ suqo.withAccount(id).notificationSettings.update(params)    // -> NotificationSe
 - Writes (`POST`, `PATCH`, `PUT`, `DELETE`) are never retried automatically;
   reads are (spec §8).
 - Wire enums (`intervalType`, `vatType`, `Product.type`,
-  `CheckoutSession.sessionType`, `reason`, `prorationMode`, `SubSellerCut.cutType`,
+  `CheckoutSession.sessionType`, `reason`, `prorationMode`, `SubSellerMdr.mdrType`,
   `FeeInvoice.mode`/`status`, `Payout.status`) are typed as their known values **or** any
   string, so a value the API adds later still decodes. Their aliases stay
   internal (`src/models/wireEnums.ts`), not exported.
