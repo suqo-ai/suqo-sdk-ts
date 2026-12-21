@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import type { KycStatus, TaxDocumentType } from "./wireEnums.js";
+import type { FeeType, KycStatus, TaxDocumentType } from "./wireEnums.js";
 
 /** A sub-seller's KYC review state. */
 export interface SubSellerKyc {
@@ -13,6 +13,10 @@ export interface SubSellerKyc {
    * `KYC_VERIFICATION_PENDING` while under review, `KYC_VERIFIED` once approved,
    * `KYC_RE_VERIFICATION` when rejected (see `rejectionReason`), `KYC_INCOMPLETE` when details
    * are missing. Billing calls made as the sub-seller need `KYC_VERIFIED`.
+   *
+   * On the sandbox nobody reviews KYC, so a submitted KYC shows `KYC_VERIFIED` straight away,
+   * with `verifiedAt` still `null`. `kyc.status_changed` events keep the stored
+   * `KYC_VERIFICATION_PENDING`.
    */
   status: KycStatus;
   /** Plain text, only while `status` is `KYC_RE_VERIFICATION`; otherwise `null`. */
@@ -95,3 +99,30 @@ export interface SubSellerConsent {
 export type SubSellerRegistration =
   | { result: "created"; subSeller: SubSeller }
   | ({ result: "consent_requested" } & SubSellerConsent);
+
+/**
+ * Your MDR (merchant discount rate) on one sub-seller's BYOP payments (`openapi.yaml`
+ * `SubSellerMdr`): charged to the sub-seller on top of SUQO's platform fee and invoiced to it
+ * monthly. Both `null` means no MDR.
+ */
+export interface SubSellerMdr {
+  /**
+   * `percent` or `fixed` (NPR per payment), or any value the API adds later. Must match the type
+   * of SUQO's platform fee on that sub-seller. `null` when no MDR is set.
+   */
+  mdrType: FeeType | null;
+  /** Decimal string, two places (e.g. `"2.50"`). `null` when no MDR is set. */
+  mdrValue: string | null;
+}
+
+/**
+ * What `subSellers.updateMdr(subSellerId, params)` accepts (`openapi.yaml` `UpdateSubSellerMdrRequest`,
+ * renamed). A partial update: send either field or both. The saved MDR must end up with both set,
+ * or both `null` (no MDR), so to set or clear it send both.
+ */
+export interface UpdateSubSellerMdrParams {
+  /** `percent` or `fixed`; must match SUQO's platform fee type on that sub-seller. */
+  mdrType?: "percent" | "fixed" | null;
+  /** Decimal string, 0 or more, two places at most; at most `"100"` for `percent`. Never a `number`. */
+  mdrValue?: string | null;
+}

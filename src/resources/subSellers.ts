@@ -12,7 +12,9 @@ import type {
   ResubmitSubSellerKycParams,
   SubSeller,
   SubSellerConsent,
+  SubSellerMdr,
   SubSellerRegistration,
+  UpdateSubSellerMdrParams,
   UploadFile,
   VerifySubSellerConsentParams,
 } from "../models/index.js";
@@ -34,6 +36,19 @@ interface WireSubSeller {
   legal_business_name?: string | null;
   kyc: WireSubSellerKyc;
   created_at: string;
+}
+
+/** `openapi.yaml`'s `SubSellerMdr`. `mdr_value` is a decimal string (it may arrive as a number). */
+interface WireSubSellerMdr {
+  mdr_type?: string | null;
+  mdr_value?: string | number | null;
+}
+
+function deserializeMdr(wire: WireSubSellerMdr): SubSellerMdr {
+  return {
+    mdrType: wire.mdr_type ?? null,
+    mdrValue: wire.mdr_value == null ? null : String(wire.mdr_value),
+  };
 }
 
 interface WireConsentRequest {
@@ -241,5 +256,45 @@ export class SubSellersResource {
       body: toFormData(params, "subSellers.resubmitKyc"),
     });
     return deserializeSubSeller(wire);
+  }
+
+  /**
+   * Your MDR (merchant discount rate) on one sub-seller's BYOP payments. Both fields are `null`
+   * when no MDR is set. An id that isn't one of your active sub-sellers is `NotFoundError`; needs
+   * your own KYC verified (`KycRequiredError`).
+   */
+  async retrieveMdr(subSellerId: string): Promise<SubSellerMdr> {
+    this.#assertOwnAccount("retrieveMdr");
+    assertPathId(subSellerId, "subSellers.retrieveMdr");
+    const wire = await this.#http.request<WireSubSellerMdr>({
+      method: "GET",
+      path: `${SUB_SELLERS_PATH}/${encodeURIComponent(subSellerId)}/mdr`,
+    });
+    return deserializeMdr(wire);
+  }
+
+  /**
+   * Sets your MDR on one sub-seller's BYOP payments, or clears it with both fields `null`. A
+   * partial update (`PATCH`): only the fields you pass are sent, and the saved MDR must end up with
+   * both set or both `null`. The type must match SUQO's platform fee type on that sub-seller
+   * (`fieldErrors.mdr_type`); a negative value is `fieldErrors.mdr_value`; a lone type or value or
+   * a percent over 100 is a `ValidationError` with `fieldErrors.non_field_errors`. A change applies
+   * to later payments only. Not auto-retryable (SDK-SPEC.md §8, §12).
+   */
+  async updateMdr(subSellerId: string, params: UpdateSubSellerMdrParams): Promise<SubSellerMdr> {
+    this.#assertOwnAccount("updateMdr");
+    assertPathId(subSellerId, "subSellers.updateMdr");
+    const body: { mdr_type?: string | null; mdr_value?: string | null } = {};
+    if (params?.mdrType !== undefined) body.mdr_type = params.mdrType;
+    if (params?.mdrValue !== undefined) body.mdr_value = params.mdrValue;
+    if (Object.keys(body).length === 0) {
+      throw new SuqoConfigError("subSellers.updateMdr() needs mdrType, mdrValue or both");
+    }
+    const wire = await this.#http.request<WireSubSellerMdr, unknown>({
+      method: "PATCH",
+      path: `${SUB_SELLERS_PATH}/${encodeURIComponent(subSellerId)}/mdr`,
+      body,
+    });
+    return deserializeMdr(wire);
   }
 }

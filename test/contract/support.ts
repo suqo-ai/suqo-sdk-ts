@@ -158,6 +158,9 @@ const mockCheckoutLink = {
   public_id: "cks_contract01",
   expires_at: "2026-10-05T10:38:16.453690+05:45",
   checkout_url: "https://stage.suqo.ai/checkout/cks_contract01",
+  reason: "new",
+  proration: null,
+  plan_switch: null,
 };
 
 // Shape confirmed against a captured GET /api/v1/checkout-sessions/{public_id}/ (2026-10-05);
@@ -204,7 +207,7 @@ const mockWebhook = {
 };
 
 const mockBankAccount = {
-  id: 42,
+  id: "bnkac_7f3a2c",
   bank_name: "Nabil Bank",
   account_name: "Himalayan Tea Pvt. Ltd.",
   branch: "Kathmandu",
@@ -303,6 +306,8 @@ export const handlers: HttpHandler[] = [
   http.post(`${SANDBOX_BASE_URL}/api/v1/subscriptions/:id/change-preview/`, async ({ request }) => {
     await capture(request);
     return HttpResponse.json({
+      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
       type: "upgrade",
       basis: "last_payment",
       current_daily_rate: 33.3333,
@@ -310,13 +315,19 @@ export const handlers: HttpHandler[] = [
       remaining_days: 12,
       amount_due: 200,
       days_added: 0,
+      credit_added: "0.00",
       new_expiry_date: "2026-12-23",
+      effective_date: null,
+      proration_mode: "prorate_immediately",
+      renewal_amount: null,
     });
   }),
 
   http.post(`${SANDBOX_BASE_URL}/api/v1/subscriptions/:id/change/`, async ({ request }) => {
     await capture(request);
     return HttpResponse.json({
+      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
       type: "upgrade",
       basis: "last_payment",
       current_daily_rate: "33.3333",
@@ -324,15 +335,80 @@ export const handlers: HttpHandler[] = [
       remaining_days: 12,
       amount_due: 200,
       days_added: 0,
+      credit_added: "0.00",
       new_expiry_date: "2026-12-23",
+      effective_date: null,
+      proration_mode: "prorate_immediately",
+      renewal_amount: null,
       checkout_session_id: "cks_3n9k2xQ7m",
       checkout_url: "https://test.suqo.ai/checkout/cks_3n9k2xQ7m",
+      reason: "plan_change",
+      proration: {
+        type: "upgrade",
+        basis: "last_payment",
+        current_daily_rate: "33.3333",
+        new_daily_rate: "50.0000",
+        remaining_days: 12,
+        amount_due: 200,
+        credit_added: "0.00",
+        days_added: 0,
+        new_expiry_date: "2026-12-23",
+      },
+      plan_switch: {
+        old_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+        new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
+      },
     });
   }),
 
   http.post(`${SANDBOX_BASE_URL}/api/v1/subscriptions/:id/resume/`, async ({ request }) => {
     await capture(request);
     return HttpResponse.json({ message: "Subscription resumed." });
+  }),
+
+  // be-suqo's ExternalScheduledPlanChangeView answers an empty 204.
+  http.delete(`${SANDBOX_BASE_URL}/api/v1/subscriptions/:id/scheduled-change/`, async ({ request }) => {
+    await capture(request);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // ExternalTenantMdrSerializer: mdr_type and mdr_value (stored as Tenant.cut_*), a DecimalField sent as a string.
+  http.get(`${SANDBOX_BASE_URL}/api/v1/sub-sellers/:id/mdr/`, async ({ request }) => {
+    await capture(request);
+    return HttpResponse.json({ mdr_type: "percent", mdr_value: "2.50" });
+  }),
+
+  // PATCH, a partial update: an unsent field keeps the stored value.
+  http.patch(`${SANDBOX_BASE_URL}/api/v1/sub-sellers/:id/mdr/`, async ({ request }) => {
+    await capture(request);
+    const body = (await request.clone().json()) as { mdr_type?: string | null; mdr_value?: string | null };
+    return HttpResponse.json({
+      mdr_type: body.mdr_type === undefined ? "percent" : body.mdr_type,
+      mdr_value: body.mdr_value === undefined ? "2.50" : body.mdr_value,
+    });
+  }),
+
+  // ExternalFeeInvoiceSerializer, paginated by BasePagination.
+  http.get(`${SANDBOX_BASE_URL}/api/v1/fee-invoices/`, async ({ request }) => {
+    await capture(request);
+    return HttpResponse.json({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          number: "SQ-FI-000123",
+          issuer: "suqo",
+          payer: "usr_3f9a1c7be204d58",
+          period: "2026-11-01",
+          mode: "live",
+          amount: "152.500",
+          paid_amount: "0.000",
+          paid_at: null,
+          status: "open",
+        },
+      ],
+    });
   }),
 
   http.get(`${SANDBOX_BASE_URL}/api/v1/customers/`, async ({ request }) => {
@@ -476,12 +552,12 @@ export const handlers: HttpHandler[] = [
 
   http.get(`${SANDBOX_BASE_URL}/api/v1/bank-accounts/:id/`, async ({ request, params }) => {
     await capture(request);
-    return HttpResponse.json({ ...mockBankAccount, id: Number(params.id) });
+    return HttpResponse.json({ ...mockBankAccount, id: params.id });
   }),
 
   http.patch(`${SANDBOX_BASE_URL}/api/v1/bank-accounts/:id/`, async ({ request, params }) => {
     await capture(request);
-    return HttpResponse.json({ ...mockBankAccount, id: Number(params.id) });
+    return HttpResponse.json({ ...mockBankAccount, id: params.id });
   }),
 
   http.delete(`${SANDBOX_BASE_URL}/api/v1/bank-accounts/:id/`, async ({ request }) => {

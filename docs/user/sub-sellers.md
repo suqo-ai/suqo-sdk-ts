@@ -34,6 +34,8 @@ Every resource works through `shop` the same way it does on `suqo`. The only exc
 | `requestConsent(email)`                 | `POST /sub-sellers/registration/`        | For a business already on SUQO. See [Adding a business already on SUQO](#adding-a-business-already-on-suqo) |
 | `verifyConsent(consentId, { code })`    | `POST /sub-sellers/consent/{id}/verify/` | Adds the business; resolves the `SubSeller`                                                                 |
 | `resubmitKyc(subSellerId, params)`      | `PATCH /sub-sellers/{id}/kyc/`           | Only the fields you pass. See [KYC](#kyc)                                                                   |
+| `retrieveMdr(subSellerId)`              | `GET /sub-sellers/{id}/mdr/`             | Your MDR on its BYOP payments. See [Your MDR and fee invoices](#your-mdr-and-fee-invoices)                  |
+| `updateMdr(subSellerId, params)`        | `PATCH /sub-sellers/{id}/mdr/`           | Sets or clears your MDR; only the fields you pass                                                           |
 
 A `SubSeller` is `{ id, email, legalBusinessName, kyc: { status, rejectionReason, resubmittedAt, verifiedAt }, createdAt }`. Pass its `id` to `withAccount()`.
 
@@ -91,7 +93,9 @@ const shop = suqo.withAccount(subSeller.id);
 - `KYC_RE_VERIFICATION`: rejected. `kyc.rejectionReason` says why, in plain text.
 - `KYC_INCOMPLETE`: details are missing.
 
-To hear about a change instead of polling `list()`, register a webhook for `kyc.status_changed`. It fires each time the KYC of your account or of a sub-seller you act for is submitted, approved or rejected. `account_id` says which business it is:
+**On the sandbox** nobody reviews KYC, so a submitted KYC shows `KYC_VERIFIED` straight away, with `kyc.verifiedAt` still `null`. Nothing is stored: the `kyc.status_changed` event for the submission still carries `KYC_VERIFICATION_PENDING`, and on live the status stays `KYC_VERIFICATION_PENDING` until SUQO reviews it. Don't treat a sandbox `KYC_VERIFIED` as proof the KYC will pass on live.
+
+To hear about a change instead of polling `list()`, register a webhook for `kyc.status_changed`. It fires each time the KYC of your account, or of a sub-seller whose KYC you submitted (through `register()` or `resubmitKyc()`), is submitted, approved or rejected. Other parents of the same business get nothing, and a KYC the business submits from its own dashboard reaches no parent. `account_id` says which business it is:
 
 ```ts
 await suqo.webhooks.create({ event: "kyc.status_changed", endpointUrl: "https://example.com/suqo/webhooks" });
@@ -111,7 +115,7 @@ await suqo.subSellers.resubmitKyc(subSeller.id, {
 });
 ```
 
-- **When it works.** Resubmitting only works while the status is `KYC_RE_VERIFICATION` or `KYC_INCOMPLETE`. Otherwise it throws `ValidationError`. On success the status moves back to `KYC_VERIFICATION_PENDING` for every parent.
+- **When it works.** Resubmitting only works while the status is `KYC_RE_VERIFICATION` or `KYC_INCOMPLETE`. Otherwise it throws `ValidationError`. On success the status moves back to `KYC_VERIFICATION_PENDING`, and from then on only your account gets that business's KYC notices and `kyc.status_changed` events.
 - **At least one field.** An empty `params` throws `SuqoConfigError` before any request.
 - **Not your sub-seller.** An id that isn't one of your active sub-sellers throws `NotFoundError`.
 
@@ -130,3 +134,26 @@ await shop.notificationSettings.update({ buyerSmsNotificationsEnabled: false });
 - **Both channels start on.** They stay on until you turn one off.
 - **Needs an account.** On a client without one, both methods throw `SuqoConfigError`.
 - **Needs the sub-seller's KYC.** If the sub-seller isn't KYC-verified, both methods throw `KycRequiredError`.
+
+## Your MDR and fee invoices
+
+You can set an MDR (merchant discount rate) on a sub-seller's BYOP payments made through your account, on top of SUQO's platform fee. SUQO invoices it to the sub-seller monthly on your behalf.
+
+```ts
+await suqo.subSellers.updateMdr(subSeller.id, { mdrType: "percent", mdrValue: "2.50" });
+await suqo.subSellers.retrieveMdr(subSeller.id); // { mdrType: "percent", mdrValue: "2.50" }
+await suqo.subSellers.updateMdr(subSeller.id, { mdrType: null, mdrValue: null }); // no MDR
+
+for await (const invoice of suqo.feeInvoices.autoPaging()) {
+  invoice.number;  // "SQ-FI-000123"
+  invoice.issuer;  // your own usr_… id for your MDR, or "suqo"
+  invoice.payer;   // the sub-seller's usr_… id
+  invoice.status;  // "open" | "paid"
+}
+```
+
+- **Same type as SUQO's fee.** `mdrType` is `percent` or `fixed` (NPR per payment) and must match the type of SUQO's platform fee on that sub-seller; otherwise `ValidationError` with `fieldErrors.mdr_type`.
+- **Both or neither.** `updateMdr()` is a partial update (`PATCH`): it sends only the fields you pass, so you can change just `mdrValue` once a type is set. The saved MDR must have both set, or both `null`. Leaving only one set, or a percent over 100, is a `ValidationError` under `fieldErrors.non_field_errors`; a negative value is `fieldErrors.mdr_value`. Passing neither throws `SuqoConfigError`. `mdrValue` is a decimal string.
+- **Later payments only.** A change applies to payments made after it; fees already recorded keep the MDR they were taken with.
+- **Invoices.** `feeInvoices.list()` returns the invoices you issued for your MDR and SUQO's own on your sub-seller links, newest period first. Amounts are decimal strings with three places; `period` is the first day of the month the fees were taken in. Follow them with the `invoice.issued` and `invoice.paid` [webhooks](webhooks.md#event-payloads).
+- **Your own account only.** Like the other `subSellers` methods, these and `feeInvoices` throw `SuqoConfigError` on a `withAccount()` client (the API refuses the `Suqo-Account` header), and need your own KYC verified (`KycRequiredError`). A sub-seller listing with its own key gets an empty list: only the parent can list these invoices today.

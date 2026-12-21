@@ -1,21 +1,30 @@
 import type { HttpClient } from "../http/HttpClient.js";
 import { bridgeAutoPaging, toPageQuery, type PageParams, type SubscriptionPage } from "../pagination.js";
-import { SubscriptionStatus, type Subscription, type SubscriptionProduct } from "../models/Subscription.js";
+import {
+  SubscriptionStatus,
+  type ScheduledPlanChange,
+  type Subscription,
+  type SubscriptionProduct,
+} from "../models/Subscription.js";
 import type {
-  CheckoutSessionResponse,
   CreateSubscriptionParams,
   CreateSubscriptionResponse,
   MessageResponse,
   PlanChangeParams,
   PlanChangeQuote,
+  SubscriptionRenewal,
   UpdateBillingCycleParams,
 } from "../models/index.js";
 import { assertPathId } from "../utils/index.js";
 import {
   deserializeCheckoutSessionResponse,
+  deserializePlanSwitchPlan,
+  deserializeReasonFields,
   deserializeSubscriptionCustomer,
   serializeCustomerInput,
+  type WireCheckoutSessionReasonFields,
   type WireCheckoutSessionResponse,
+  type WirePlanSwitchPlan,
 } from "./serialization.js";
 
 /** No trailing slash here; `HttpClient`/`buildUrl` guarantees it (Ticket 2). */
@@ -40,6 +49,15 @@ interface WireSubscriptionProduct {
  * accepts `unknown` and is best-effort about its shape, so there's no value duplicating that
  * typing here too.
  */
+/** `openapi.yaml`'s `ScheduledPlanChange`. */
+interface WireScheduledPlanChange {
+  pbp_id?: string | null;
+  custom?: { name: string; amount: string | number; interval_type: string; interval_count: number } | null;
+  effective_date: string;
+  locked: boolean;
+  created_at: string;
+}
+
 interface WireSubscription {
   subscription_id: string;
   status: string;
@@ -53,6 +71,10 @@ interface WireSubscription {
   current_period_start: string | null;
   current_period_end: string | null;
   next_billing_cycle: string | null;
+  /** Optional: responses from before the API added it lack it. */
+  scheduled_change?: WireScheduledPlanChange | null;
+  /** Decimal string; optional for the same reason. */
+  credit_balance?: string | number;
   created_at: string;
 }
 
@@ -61,42 +83,125 @@ interface WireSubscription {
  * keys). The daily rates are typed as strings by Swagger, but be-suqo hands DRF a `Decimal`, which
  * its JSON encoder may send as a number, so both are accepted.
  */
-interface WirePlanChangeResult {
+interface WirePlanChangeResult extends WireCheckoutSessionReasonFields {
+  current_plan?: WirePlanSwitchPlan | null;
+  new_plan?: WirePlanSwitchPlan | null;
   type: string;
-  basis: string;
-  current_daily_rate: string | number;
-  new_daily_rate: string | number;
-  remaining_days: number;
+  basis?: string | null;
+  current_daily_rate?: string | number | null;
+  new_daily_rate?: string | number | null;
+  remaining_days?: number | null;
   amount_due: number;
   days_added: number;
+  credit_added?: string | number | null;
   new_expiry_date: string;
+  effective_date?: string | null;
+  proration_mode?: string | null;
+  renewal_amount?: number | null;
   checkout_session_id?: string | null;
   checkout_url?: string | null;
 }
 
+/** A decimal that may arrive as a number, or `null` when not calculated. */
+function decimalOrNull(value: string | number | null | undefined): string | null {
+  return value == null ? null : String(value);
+}
+
 function deserializePlanChange(wire: WirePlanChangeResult): PlanChangeQuote {
   return {
+    // Optional on the wire so a response without them (an API before be-suqo #1725) still decodes:
+    // a throw here would lose the checkout of a change the API has already made.
+    currentPlan: wire.current_plan ? deserializePlanSwitchPlan(wire.current_plan) : null,
+    newPlan: wire.new_plan ? deserializePlanSwitchPlan(wire.new_plan) : null,
     type: wire.type,
-    basis: wire.basis,
-    currentDailyRate: String(wire.current_daily_rate),
-    newDailyRate: String(wire.new_daily_rate),
-    remainingDays: wire.remaining_days,
+    basis: wire.basis ?? null,
+    currentDailyRate: decimalOrNull(wire.current_daily_rate),
+    newDailyRate: decimalOrNull(wire.new_daily_rate),
+    remainingDays: wire.remaining_days ?? null,
     amountDue: wire.amount_due,
     daysAdded: wire.days_added,
+    creditAdded: decimalOrNull(wire.credit_added),
     newExpiryDate: wire.new_expiry_date,
+    effectiveDate: wire.effective_date ?? null,
+    prorationMode: wire.proration_mode ?? "prorate_immediately",
+    renewalAmount: wire.renewal_amount ?? null,
     checkoutSessionId: wire.checkout_session_id ?? null,
     checkoutUrl: wire.checkout_url ?? null,
+    // A preview carries none of the three; change() carries all three (null on a free switch).
+    ...deserializeReasonFields(wire),
   };
 }
 
 /** A {@link PlanChangeParams} → the wire body. Only one of the two shapes is sent. */
 function serializePlanChange(params: PlanChangeParams): Record<string, unknown> {
-  if (params.pbpId !== undefined) return { pbp_id: params.pbpId };
+  // Only sent when set, so the API's default (`prorate_immediately`) applies otherwise.
+  const mode = params.prorationMode !== undefined ? { proration_mode: params.prorationMode } : {};
+  if (params.pbpId !== undefined) return { pbp_id: params.pbpId, ...mode };
   return {
     name: params.name,
     amount: params.amount,
     interval_type: params.intervalType,
     interval_count: params.intervalCount,
+    ...mode,
+  };
+}
+
+/** `openapi.yaml`'s `RenewalCoveredByCredit` — the renew route's 200 answer. */
+interface WireRenewalCoveredByCredit {
+  detail: string;
+  code: "covered_by_credit";
+  covered_by_credit: {
+    today: string;
+    auto_renews_on: string;
+    covered_until?: string | null;
+    plan_name: string;
+    interval_label: string;
+    currency: string;
+    renewal_price: string | number;
+    you_pay: string | number;
+    credit_left: string | number;
+  };
+}
+
+function isCoveredByCredit(wire: unknown): wire is WireRenewalCoveredByCredit {
+  return typeof wire === "object" && wire !== null && (wire as { code?: unknown }).code === "covered_by_credit";
+}
+
+/** Exported for direct unit testing — not part of the SDK's public surface. */
+export function deserializeRenewal(wire: WireCheckoutSessionResponse | WireRenewalCoveredByCredit): SubscriptionRenewal {
+  if (!isCoveredByCredit(wire)) return deserializeCheckoutSessionResponse(wire);
+  const c = wire.covered_by_credit;
+  return {
+    detail: wire.detail,
+    code: wire.code,
+    coveredByCredit: {
+      today: c.today,
+      autoRenewsOn: c.auto_renews_on,
+      coveredUntil: c.covered_until ?? null,
+      planName: c.plan_name,
+      intervalLabel: c.interval_label,
+      currency: c.currency,
+      renewalPrice: String(c.renewal_price),
+      youPay: String(c.you_pay),
+      creditLeft: String(c.credit_left),
+    },
+  };
+}
+
+function deserializeScheduledChange(wire: WireScheduledPlanChange): ScheduledPlanChange {
+  return {
+    pbpId: wire.pbp_id ?? null,
+    custom: wire.custom
+      ? {
+          name: wire.custom.name,
+          amount: String(wire.custom.amount),
+          intervalType: wire.custom.interval_type,
+          intervalCount: wire.custom.interval_count,
+        }
+      : null,
+    effectiveDate: wire.effective_date,
+    locked: wire.locked,
+    createdAt: wire.created_at,
   };
 }
 
@@ -152,6 +257,9 @@ export function deserializeSubscription(wire: WireSubscription): Subscription {
     currentPeriodStart: wire.current_period_start,
     currentPeriodEnd: wire.current_period_end,
     nextBillingCycle: wire.next_billing_cycle,
+    scheduledChange: wire.scheduled_change ? deserializeScheduledChange(wire.scheduled_change) : null,
+    // The API sends "0.00" when there is none; a response from before it added the field is read the same way.
+    creditBalance: wire.credit_balance == null ? "0.00" : String(wire.credit_balance),
     createdAt: wire.created_at,
   };
 }
@@ -191,7 +299,8 @@ export function deserializeCreateSubscriptionResponse(
 /**
  * `client.subscriptions` (SDK-SPEC.md §5, §6, §7; `openapi.yaml` `listSubscriptions`/
  * `retrieveSubscription`/`createSubscription`/`cancelSubscription`/`updateBillingCycle`/
- * `resumeSubscription`/`renewSubscription`/`previewSubscriptionChange`/`changeSubscription`).
+ * `resumeSubscription`/`renewSubscription`/`previewSubscriptionChange`/`changeSubscription`/
+ * `cancelSubscriptionScheduledChange`).
  *
  * One-time purchases (a billing period whose `intervalType` is `one_time`) appear in `list()` but
  * can't be cancelled, resumed, rescheduled or renewed — those calls throw `ValidationError`.
@@ -293,7 +402,9 @@ export class SubscriptionsResource {
 
   /**
    * Sets a subscription's next billing date. Collection-level action — the subscription id
-   * travels in the body, not the path, mirroring the wire (SDK Naming Map v1.1 §04).
+   * travels in the body, not the path, mirroring the wire (SDK Naming Map v1.1 §04). Refused with
+   * a 422 while a plan change is scheduled (`scheduledChange`); cancel it first with
+   * {@link cancelScheduledChange}.
    *
    * Not auto-retryable — writes never retry until idempotency ships (SDK-SPEC.md §8, §12).
    */
@@ -326,10 +437,13 @@ export class SubscriptionsResource {
 
   /**
    * Shows what moving a subscription onto another price would cost (an upgrade's `amountDue`) or
-   * how many days it adds (a downgrade's `daysAdded`). Changes nothing. A plan that can't change —
-   * same price, expired, unpaid, cancelled, target unavailable, or a plan-change payment already
-   * pending — answers 422, surfaced as a `ServerError` with `status` 422; an unknown `pbpId` is a
-   * `NotFoundError`. Not auto-retried (POST), though it changes nothing.
+   * how many days it adds (a downgrade's `daysAdded`). Changes nothing. With
+   * `prorationMode: "next_billing_date"` it shows what the booked switch would renew at
+   * (`renewalAmount`). Field errors and refusals (same price, expired or expiring within 30
+   * minutes, unpaid, cancelled or set to cancel, target unavailable, a plan-change payment already
+   * pending, or a change already scheduled) both answer 422, surfaced as a `ServerError` with
+   * `status` 422 (read the field errors from `rawBody`); an unknown `pbpId` is a `NotFoundError`.
+   * Not auto-retried (POST), though it changes nothing.
    */
   async changePreview(id: string, params: PlanChangeParams): Promise<PlanChangeQuote> {
     assertPathId(id, "subscriptions.changePreview");
@@ -344,7 +458,9 @@ export class SubscriptionsResource {
   /**
    * Moves a subscription onto another price. A downgrade or a free switch applies at once
    * (`checkoutUrl` is `null`). An upgrade returns a `checkoutUrl` for the buyer; the plan switches
-   * once they pay, and the link expires after 30 minutes. Errors as for {@link changePreview}.
+   * once they pay, and the link expires after 30 minutes. With `prorationMode: "next_billing_date"`
+   * nothing is charged now: the change is booked for the current expiry and shows on the
+   * subscription as `scheduledChange`. Errors as for {@link changePreview}.
    *
    * Not auto-retryable — writes never retry until idempotency ships (SDK-SPEC.md §8, §12).
    */
@@ -359,21 +475,43 @@ export class SubscriptionsResource {
   }
 
   /**
+   * Cancels a plan change booked with `prorationMode: "next_billing_date"`. The subscription stays
+   * on its current plan and renews at its price; open renewal checkouts are expired. No plan
+   * change scheduled (or not your subscription): `NotFoundError`. Once a renewal was paid at the
+   * new price (`scheduledChange.locked`), it answers 422, surfaced as a `ServerError` with
+   * `status` 422.
+   *
+   * Not auto-retryable — writes never retry until idempotency ships (SDK-SPEC.md §8, §12).
+   */
+  async cancelScheduledChange(id: string): Promise<void> {
+    assertPathId(id, "subscriptions.cancelScheduledChange");
+    await this.#http.request<undefined>({
+      method: "DELETE",
+      path: `${SUBSCRIPTIONS_PATH}/${encodeURIComponent(id)}/scheduled-change`,
+    });
+  }
+
+  /**
    * Opens a checkout session for the next payment on one of your own subscriptions, reusing its
    * customer and billing period (or partner-priced item) rather than resubmitting them — how an
    * inactive subscription is restarted. Send the buyer to the returned `checkoutUrl`, and learn
    * the outcome from the `checkout.*` webhooks, matched on `publicId`.
    *
+   * When the buyer's renewal credit pays the whole renewal, no session is opened and it resolves
+   * {@link RenewalCoveredByCredit} instead (`code: "covered_by_credit"`): there is nothing to pay,
+   * and the subscription renews by itself on `coveredByCredit.autoRenewsOn`. Check
+   * `"checkoutUrl" in result` before sending the buyer anywhere.
+   *
    * A cancelled or archived subscription, or a paid one-time purchase, can't be renewed: that
    * throws `ValidationError`. Not auto-retryable — writes never retry until idempotency ships
    * (SDK-SPEC.md §8, §12).
    */
-  async renew(subscriptionId: string): Promise<CheckoutSessionResponse> {
-    const wire = await this.#http.request<WireCheckoutSessionResponse, unknown>({
+  async renew(subscriptionId: string): Promise<SubscriptionRenewal> {
+    const wire = await this.#http.request<WireCheckoutSessionResponse | WireRenewalCoveredByCredit, unknown>({
       method: "POST",
       path: RENEW_PATH,
       body: { subscription_id: subscriptionId },
     });
-    return deserializeCheckoutSessionResponse(wire);
+    return deserializeRenewal(wire);
   }
 }

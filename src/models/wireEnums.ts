@@ -22,8 +22,26 @@ export type VatType = "inclusive" | "exclusive" | Loose;
 /** A product's pricing model. */
 export type ProductType = "simple" | "tiered" | Loose;
 
-/** What a checkout session was opened for. */
-export type CheckoutSessionType = "subscription" | "billing" | Loose;
+/** What a checkout session was opened for. `parent_invoice`: a sub-seller paying its parent's fee invoice. */
+export type CheckoutSessionType = "subscription" | "billing" | "parent_invoice" | Loose;
+
+/** Why a checkout session was opened. Unlike {@link CheckoutSessionType}, this tells a renewal and a plan change apart. */
+export type CheckoutSessionReason = "new" | "renewal" | "plan_change" | "billing_fee" | Loose;
+
+/** A plan change's direction: `lateral` costs the same per day. */
+export type PlanChangeType = "upgrade" | "downgrade" | "lateral" | Loose;
+
+/** Where a plan change's current daily rate came from. */
+export type PlanChangeBasis = "last_payment" | "current_price" | Loose;
+
+/** How a plan change is billed: now, or at the current expiry. */
+export type ProrationMode = "prorate_immediately" | "next_billing_date" | Loose;
+
+/** Whether a fee type is a percentage or a fixed NPR amount. */
+export type FeeType = "percent" | "fixed" | Loose;
+
+/** A gateway environment: `test` (gateway UAT) or `live`. */
+export type GatewayMode = "test" | "live" | Loose;
 
 /** A payout's state. Upper-case on the wire, unlike every other enum here. */
 export type PayoutStatus = "PENDING" | "COMPLETED" | Loose;

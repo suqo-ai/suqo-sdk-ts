@@ -104,6 +104,8 @@ describe("contract: response decoding", () => {
   it("subscriptions.changePreview() decodes PlanChangeQuote, a numeric daily rate as a string and no checkout as null", async () => {
     const quote = await client().subscriptions.changePreview("30b0af58-c8bc-4f79-9917-51208b73a0ed", { pbpId: "pbp_1" });
     expect(quote).toEqual({
+      currentPlan: { pbpId: "pbp_1fdc8d72f", name: "Basic", price: 999, intervalType: "month", intervalCount: 1 },
+      newPlan: { pbpId: "pbp_7a2e4c91b", name: "Pro", price: 1999, intervalType: "month", intervalCount: 1 },
       type: "upgrade",
       basis: "last_payment",
       currentDailyRate: "33.3333",
@@ -111,9 +113,16 @@ describe("contract: response decoding", () => {
       remainingDays: 12,
       amountDue: 200,
       daysAdded: 0,
+      creditAdded: "0.00",
       newExpiryDate: "2026-12-23",
+      effectiveDate: null,
+      prorationMode: "prorate_immediately",
+      renewalAmount: null,
       checkoutSessionId: null,
       checkoutUrl: null,
+      reason: null,
+      proration: null,
+      planSwitch: null,
     });
   });
 
@@ -123,6 +132,49 @@ describe("contract: response decoding", () => {
       "cks_3n9k2xQ7m",
       "https://test.suqo.ai/checkout/cks_3n9k2xQ7m",
     ]);
+  });
+
+  it("subscriptions.change() decodes the session's reason, proration and planSwitch", async () => {
+    const result = await client().subscriptions.change("30b0af58-c8bc-4f79-9917-51208b73a0ed", { pbpId: "pbp_1" });
+    expect([result.reason, result.proration?.creditAdded, result.planSwitch?.newPlan.pbpId]).toEqual([
+      "plan_change",
+      "0.00",
+      "pbp_7a2e4c91b",
+    ]);
+  });
+
+  it("subscriptions.cancelScheduledChange() resolves to undefined on the 204", async () => {
+    await expect(
+      client().subscriptions.cancelScheduledChange("30b0af58-c8bc-4f79-9917-51208b73a0ed"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("subSellers.retrieveMdr() decodes mdr_type/mdr_value as mdrType/mdrValue", async () => {
+    await expect(client().subSellers.retrieveMdr("usr_3f9a1c7be204d58")).resolves.toEqual({
+      mdrType: "percent",
+      mdrValue: "2.50",
+    });
+  });
+
+  it("subSellers.updateMdr() PATCHes only mdr_value and decodes the saved MDR", async () => {
+    await expect(
+      client().subSellers.updateMdr("usr_3f9a1c7be204d58", { mdrValue: "3.00" }),
+    ).resolves.toEqual({ mdrType: "percent", mdrValue: "3.00" });
+  });
+
+  it("feeInvoices.list() decodes a page of FeeInvoice in camelCase", async () => {
+    const page = await client().feeInvoices.list();
+    expect(page.results[0]).toEqual({
+      number: "SQ-FI-000123",
+      issuer: "suqo",
+      payer: "usr_3f9a1c7be204d58",
+      period: "2026-11-01",
+      mode: "live",
+      amount: "152.500",
+      paidAmount: "0.000",
+      paidAt: null,
+      status: "open",
+    });
   });
 
   it("customers.list() decodes into camelCase Customer objects, id kept as a string (bug #42)", async () => {
@@ -182,7 +234,7 @@ describe("contract: response decoding", () => {
 
   it("bankAccounts.list()/create()/update() decode camelCase with an integer id; delete()/sendOtp() resolve to undefined", async () => {
     const [account] = await client().bankAccounts.list();
-    expect(account).toMatchObject({ id: 42, bankName: "Nabil Bank", accountNumberMasked: "****4521" });
+    expect(account).toMatchObject({ id: "bnkac_7f3a2c", bankName: "Nabil Bank", accountNumberMasked: "****4521" });
     expect(account).not.toHaveProperty("account_number_masked");
 
     const created = await client().bankAccounts.create({
@@ -194,11 +246,11 @@ describe("contract: response decoding", () => {
     expect(created.verifiedAt).toBeNull();
     expect(created.accountNumberMasked).toBe("0123456789");
 
-    const updated = await client().bankAccounts.update(7, { code: "123456" });
-    expect(updated.id).toBe(7);
+    const updated = await client().bankAccounts.update("bnkac_7", { code: "123456" });
+    expect(updated.id).toBe("bnkac_7");
 
-    await expect(client().bankAccounts.delete(7)).resolves.toBeUndefined();
-    await expect(client().bankAccounts.sendOtp(7)).resolves.toBeUndefined();
+    await expect(client().bankAccounts.delete("bnkac_7")).resolves.toBeUndefined();
+    await expect(client().bankAccounts.sendOtp("bnkac_7")).resolves.toBeUndefined();
   });
 
   it("products.list() decodes productImage as camelCase image objects", async () => {
@@ -218,6 +270,9 @@ describe("contract: response decoding", () => {
       publicId: "cks_contract01",
       expiresAt: "2026-10-05T10:38:16.453690+05:45",
       checkoutUrl: "https://stage.suqo.ai/checkout/cks_contract01",
+      reason: "new",
+      proration: null,
+      planSwitch: null,
     };
     await expect(client().subscriptions.renew("30b0af58-c8bc-4f79-9917-51208b73a0ed")).resolves.toEqual(expected);
     await expect(

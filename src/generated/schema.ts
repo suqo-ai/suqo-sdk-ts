@@ -124,7 +124,7 @@ export interface paths {
         put?: never;
         /**
          * Preview a plan change
-         * @description Show what moving the subscription to another price costs (upgrade) or how many days it adds (downgrade). Changes nothing. Swagger's operationId is `subscriptions_change_preview`.
+         * @description Show what moving the subscription to another price costs (upgrade) or how many days it adds (downgrade). Changes nothing. With `proration_mode: next_billing_date` it shows what the booked switch renews at (`renewal_amount`) and calculates nothing else. Swagger's operationId is `subscriptions_change_preview`.
          */
         post: operations["previewSubscriptionChange"];
         delete?: never;
@@ -144,11 +144,32 @@ export interface paths {
         put?: never;
         /**
          * Change a subscription's plan
-         * @description Recalculate and apply a plan change. A downgrade or a free switch applies now. An upgrade returns a checkout link; the plan switches once the buyer pays, and the link expires after 30 minutes. If the subscription is cancelled, expires or changes plan before the payment settles, the link stops accepting payment, or a payment already taken leaves the plan as it is. Swagger's operationId is `subscriptions_change`.
+         * @description Recalculate and apply a plan change. A downgrade or a free switch applies now. An upgrade returns a checkout link; the plan switches once the buyer pays, and the link expires after 30 minutes. If the subscription is cancelled, expires or changes plan before the payment settles, the link stops accepting payment, or a payment already taken leaves the plan as it is. With `proration_mode: next_billing_date` nothing is charged: the change is booked for the current expiry and shows on the subscription as `scheduled_change`. On a response that opened a session, `reason`, `proration` and `plan_switch` describe it; all three are null when no session was opened (a free switch). Swagger's operationId is `subscriptions_change`.
          *     NOTE (write op): not auto-retryable until idempotency ships.
          */
         post: operations["changeSubscription"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/{id}/scheduled-change/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a scheduled plan change
+         * @description Withdraw a plan change booked with `proration_mode: next_billing_date`. The subscription stays on its current plan and renews at its price; open renewal checkouts are expired. Refused once a renewal was paid at the new plan's price (`scheduled_change.locked`). be-suqo ExternalScheduledPlanChangeView (#1725); Swagger's operationId is `subscriptions_scheduled-change_delete`.
+         *     NOTE (write op): not auto-retryable until idempotency ships.
+         */
+        delete: operations["cancelSubscriptionScheduledChange"];
         options?: never;
         head?: never;
         patch?: never;
@@ -185,7 +206,7 @@ export interface paths {
         put?: never;
         /**
          * Renew a subscription
-         * @description Opens a checkout session for the next payment on one of your own subscriptions, reusing its customer and billing period (or inline item). Note the SINGULAR `subscription` in the path — that is the real route. A cancelled or archived subscription, or a paid one-time purchase, cannot be renewed (bare-list 400).
+         * @description Opens a checkout session for the next payment on one of your own subscriptions, reusing its customer and billing period (or inline item). Note the SINGULAR `subscription` in the path — that is the real route. A cancelled or archived subscription, or a paid one-time purchase, cannot be renewed (bare-list 400). When the buyer's renewal credit pays the whole renewal, no session is opened: a 200 with `code: covered_by_credit` instead of the 201, and the subscription renews by itself on `auto_renews_on`. A deleted (removed) subscription answers 404 (be-suqo #1736).
          *     NOTE (write op): not auto-retryable until idempotency ships.
          */
         post: operations["renewSubscription"];
@@ -521,13 +542,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/bank-accounts/{id}/": {
+    "/api/v1/bank-accounts/{public_id}/": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The bank account's `id`. */
-                id: components["parameters"]["BankAccountId"];
+                /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+                public_id: components["parameters"]["BankAccountId"];
             };
             cookie?: never;
         };
@@ -554,13 +575,13 @@ export interface paths {
         patch: operations["updateBankAccount"];
         trace?: never;
     };
-    "/api/v1/bank-accounts/{id}/send-otp/": {
+    "/api/v1/bank-accounts/{public_id}/send-otp/": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The bank account's `id`. */
-                id: components["parameters"]["BankAccountId"];
+                /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+                public_id: components["parameters"]["BankAccountId"];
             };
             cookie?: never;
         };
@@ -640,7 +661,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/sub-sellers/{public_id}/kyc/": {
+    "/api/v1/sub-sellers/{user_public_id}/kyc/": {
         parameters: {
             query?: never;
             header?: never;
@@ -655,10 +676,58 @@ export interface paths {
         head?: never;
         /**
          * Resubmit a sub-seller's KYC
-         * @description Sends the KYC again, as `multipart/form-data`, for a sub-seller you act for. Only while its KYC is `KYC_RE_VERIFICATION` or `KYC_INCOMPLETE`; it then moves to `KYC_VERIFICATION_PENDING` for every parent. Send at least one field. Refused with the `Suqo-Account` header. Rate-limited, sharing the registration limit. Swagger operationId `sub-sellers_kyc_partial_update`.
+         * @description Sends the KYC again, as `multipart/form-data`, for a sub-seller you act for. Only while its KYC is `KYC_RE_VERIFICATION` or `KYC_INCOMPLETE`; it then moves to `KYC_VERIFICATION_PENDING`. Any active parent of the business can call this, and from then on only that parent receives the KYC notices and `kyc.status_changed` events. Send at least one field. Refused with the `Suqo-Account` header. Rate-limited, sharing the registration limit. Swagger operationId `sub-sellers_kyc_partial_update`.
          *     NOTE (write op): not auto-retried by the SDK.
          */
         patch: operations["resubmitSubSellerKyc"];
+        trace?: never;
+    };
+    "/api/v1/sub-sellers/{user_public_id}/mdr/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The sub-seller's `usr_…` id, as returned in `SubSeller.id` (the same value you send as `Suqo-Account` under `withAccount()`). */
+                user_public_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a sub-seller's MDR
+         * @description Your MDR (merchant discount rate) on one active sub-seller's BYOP payments made through your account. Both fields null when none is set. Refused with the `Suqo-Account` header; needs your own KYC verified. be-suqo ExternalTenantMdrView / `SUB_SELLER_MDR_DOCS` (#1740, renamed from `/cut/`). Swagger operationId `sub-sellers_mdr_read`.
+         */
+        get: operations["retrieveSubSellerMdr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set a sub-seller's MDR
+         * @description Sets or clears (both null) your MDR on one active sub-seller's BYOP payments. A partial update: only the fields you send change, and the result must still have both set or both null. PUT is not allowed (`http_method_names`). A change applies to later payments; fees already recorded keep their MDR. Refused with the `Suqo-Account` header; needs your own KYC verified. Swagger operationId `sub-sellers_mdr_partial_update`.
+         *     NOTE (write op): not auto-retried by the SDK.
+         */
+        patch: operations["updateSubSellerMdr"];
+        trace?: never;
+    };
+    "/api/v1/fee-invoices/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List fee invoices
+         * @description Fee invoices you issued for your MDR, plus SUQO's on your sub-seller links, newest period first. Paginated. Refused with the `Suqo-Account` header; needs your own KYC verified. be-suqo ExternalFeeInvoiceListView (#1725), no Swagger docs of its own.
+         */
+        get: operations["listFeeInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/configurations/notifications/": {
@@ -741,8 +810,37 @@ export interface components {
              * @description The date the subscription bills next (same value as billing_cycle).
              */
             next_billing_cycle?: string | null;
+            /** @description A plan change booked with `proration_mode: next_billing_date`, or null. be-suqo ExternalSubscriptionReadSerializer.get_scheduled_change (#1725). */
+            scheduled_change?: components["schemas"]["ScheduledPlanChange"] | null;
+            /**
+             * Format: decimal
+             * @description Renewal credit, two places ("0.00" when none). A downgrade whose unused value exceeds the new price keeps the rest here; renewals spend it automatically. Survives cancel and resume, lost when the subscription expires or is finally cancelled, never refunded.
+             */
+            credit_balance?: string;
             /** Format: date-time */
             created_at?: string;
+        };
+        ScheduledPlanChange: {
+            /** @description Null for an inline (custom) price. */
+            pbp_id: string | null;
+            /** @description The inline price it moves onto, or null when `pbp_id` is set. */
+            custom: components["schemas"]["ScheduledPlanChangeCustom"] | null;
+            /**
+             * Format: date-time
+             * @description The current expiry; the plan switches then.
+             */
+            effective_date: string;
+            /** @description A renewal was paid at the new plan's price, so the change can no longer be cancelled. */
+            locked: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ScheduledPlanChangeCustom: {
+            name?: string;
+            /** Format: decimal */
+            amount?: string;
+            interval_type?: string;
+            interval_count?: number;
         };
         /** @description Every field may be null (Swagger, 2026-11-18). */
         SubscriptionProduct: {
@@ -979,6 +1077,46 @@ export interface components {
             expires_at: string;
             /** Format: uri */
             checkout_url: string;
+            reason?: components["schemas"]["CheckoutSessionReason"];
+            proration?: components["schemas"]["CheckoutSessionProration"] | null;
+            plan_switch?: components["schemas"]["PlanSwitch"] | null;
+        };
+        /**
+         * @description Why the session was opened, worked out from its type and items (be-suqo payment/checkout/utils.session_reason, #1725). Null only on a `change/` response that opened no session (a free switch).
+         * @enum {string|null}
+         */
+        CheckoutSessionReason: "new" | "renewal" | "plan_change" | "billing_fee" | null;
+        /** @description Plan-change sessions only: the quote the session was opened with. Null for every other reason, and on a plan-change session opened before be-suqo #1725. Decimals may arrive as JSON numbers. */
+        CheckoutSessionProration: {
+            /** @enum {string} */
+            type?: "upgrade" | "downgrade" | "lateral";
+            /** @enum {string|null} */
+            basis?: "last_payment" | "current_price" | null;
+            /** @description Decimal string. */
+            current_daily_rate?: string;
+            /** @description Decimal string. */
+            new_daily_rate?: string;
+            remaining_days?: number;
+            amount_due?: number;
+            /** @description Decimal string */
+            credit_added?: string;
+            days_added?: number;
+            /** Format: date */
+            new_expiry_date?: string;
+        };
+        /** @description Plan-change sessions only, the plan being left and the plan being bought. */
+        PlanSwitch: {
+            old_plan?: components["schemas"]["PlanSwitchPlan"];
+            new_plan?: components["schemas"]["PlanSwitchPlan"];
+        };
+        PlanSwitchPlan: {
+            /** @description Null for an inline price. */
+            pbp_id?: string | null;
+            name?: string | null;
+            /** @description One period at checkout today, whole NPR: offer applied, VAT included. Swagger says integer; be-suqo subscriber/services/ plan_change.plan_summary sends null when the subscription's metadata can't be priced. */
+            price?: number | null;
+            interval_type?: string;
+            interval_count?: number;
         };
         CheckoutSession: {
             public_id?: string;
@@ -991,10 +1129,13 @@ export interface components {
             completed_at?: string | null;
             is_expired?: boolean;
             /**
-             * @description Seen as `subscription` in captured GET responses (2026-11-19), on both a new purchase and a renewal, so it does not tell the two apart. Nothing in the response marks a renewal.
+             * @description Seen as `subscription` in captured GET responses (2026-11-19), on both a new purchase and a renewal, so it does not tell the two apart; `reason` does. `parent_invoice`: a sub-seller paying its parent's fee invoice (be-suqo #1725).
              * @enum {string}
              */
-            session_type?: "subscription" | "billing";
+            session_type?: "subscription" | "billing" | "parent_invoice";
+            reason?: components["schemas"]["CheckoutSessionReason"];
+            proration?: components["schemas"]["CheckoutSessionProration"] | null;
+            plan_switch?: components["schemas"]["PlanSwitch"] | null;
         };
         CheckoutLineItem: {
             name?: string;
@@ -1024,6 +1165,21 @@ export interface components {
              * @description The subscription this line pays for, on every item (new purchase or renewal). Missing from Swagger; confirmed by backend (2026-11-20).
              */
             subscription_id?: string;
+            /**
+             * Format: decimal
+             * @description Renewal items only, when the buyer has credit; the balance this checkout was opened with.
+             */
+            credit_balance?: string;
+            /**
+             * Format: decimal
+             * @description With credit_balance
+             */
+            credit_applied?: string;
+            /**
+             * Format: decimal
+             * @description With credit_balance, what the buyer is charged, price and VAT less credit_applied.
+             */
+            payable_amount?: string;
         };
         CheckoutSeller: {
             id?: string;
@@ -1033,7 +1189,7 @@ export interface components {
             business_name?: string;
         };
         /** @enum {string} */
-        WebhookEventName: "checkout.succeeded" | "checkout.failed" | "subscription.status_changed" | "subscription.renewal_reminder" | "api_key.created" | "api_key.deleted" | "api_key.expiring_soon" | "api_key.expired" | "kyc.status_changed";
+        WebhookEventName: "checkout.succeeded" | "checkout.failed" | "subscription.status_changed" | "subscription.renewal_reminder" | "api_key.created" | "api_key.deleted" | "api_key.expiring_soon" | "api_key.expired" | "kyc.status_changed" | "subscription.plan_changed" | "subscription.scheduled_change_cancelled" | "invoice.issued" | "invoice.paid" | "invoice.reminder";
         Webhook: {
             /** @description `whk_…` */
             id?: string;
@@ -1117,7 +1273,8 @@ export interface components {
             code?: "pending_payout_request_exists" | "bank_account_not_found" | "bank_account_not_verified" | "no_transactions_due" | "payout_below_minimum";
         };
         BankAccount: {
-            id: number;
+            /** @description Public id of the bank account (`bnkac_…`). An integer before be-suqo */
+            id: string;
             bank_name: string;
             account_name: string;
             branch: string;
@@ -1200,10 +1357,16 @@ export interface components {
              */
             processing_fee?: string | null;
         };
-        /** @description Either `pbp_id` alone (one of your prices), or `name`, `amount`, `interval_type` and `interval_count` together (an inline price with no billing period behind it). Sending both is rejected. Moving onto an inline price detaches the subscription from its product. VAT is added to an inline amount from your account's VAT settings. */
+        /** @description Either `pbp_id` alone (one of your prices), or `name`, `amount`, `interval_type` and `interval_count` together (an inline price with no billing period behind it). Sending both is rejected. Moving onto an inline price detaches the subscription from its product. VAT is added to an inline amount from your account's VAT settings. `proration_mode` goes with either shape. */
         PlanChangeRequest: {
             /** @description Price the subscription moves to. */
             pbp_id?: string | null;
+            /**
+             * @description How the change is billed. Omitted = `prorate_immediately`: the difference is worked out and paid now. `next_billing_date`: nothing is paid now; the current plan runs to its expiry, then the plan switches and the renewal is charged at the new price.
+             * @default prorate_immediately
+             * @enum {string}
+             */
+            proration_mode: "prorate_immediately" | "next_billing_date";
             /** @description Inline price name. */
             name?: string;
             /**
@@ -1219,31 +1382,135 @@ export interface components {
             /** @description Inline price cadence multiplier. 1-1095 for `day`, 1-156 for `week`, 1-36 for `month`, 1-3 for `year`. */
             interval_count?: number;
         };
+        /** @description With `next_billing_date`, nothing is calculated now: `basis`, the daily rates, `remaining_days` and `credit_added` are null and `renewal_amount` is set. */
         PlanChangeQuote: {
+            current_plan?: components["schemas"]["PlanSwitchPlan"];
+            new_plan?: components["schemas"]["PlanSwitchPlan"];
             /**
              * @description `lateral`: both prices cost the same per day, so nothing is owed and the expiry stays.
              * @enum {string}
              */
             type?: "upgrade" | "downgrade" | "lateral";
             /**
-             * @description Where the current daily rate came from. `current_price` means no payment record was found, so today's price was used.
-             * @enum {string}
+             * @description Where the current daily rate came from. `current_price` means no payment record was found, so today's price was used. Null for `next_billing_date`.
+             * @enum {string|null}
              */
-            basis?: "last_payment" | "current_price";
-            /** @description Swagger types this as a string; be-suqo returns a Decimal through DRF's JSON encoder, which may send a JSON number. The SDK accepts either and returns a string. */
-            current_daily_rate?: string;
+            basis?: "last_payment" | "current_price" | null;
+            /** @description Swagger types this as a string; be-suqo returns a Decimal through DRF's JSON encoder, which may send a JSON number. The SDK accepts either and returns a string. Null for `next_billing_date`. */
+            current_daily_rate?: string | null;
             /** @description Same note as `current_daily_rate`. */
-            new_daily_rate?: string;
-            remaining_days?: number;
-            /** @description Upgrade only, whole NPR, VAT already inside. Minimum 50. */
+            new_daily_rate?: string | null;
+            /** @description Null for `next_billing_date`. */
+            remaining_days?: number | null;
+            /** @description Upgrade only, whole NPR, VAT already inside. Minimum 50, but never more than one period of the new plan. */
             amount_due?: number;
+            /** @description New expiry minus current expiry, in days. Can be negative: when more time is left than one new period, or the unused value covers the new price, the new plan starts today for one period. */
             days_added?: number;
+            /** @description Decimal string, 2 places: unused value above the new price, or the surplus of an upgrade lifted to the NPR 50 minimum, kept as renewal credit. `0.00` when none; null for `next_billing_date`. */
+            credit_added?: string | null;
             /** Format: date */
             new_expiry_date?: string;
+            /**
+             * Format: date-time
+             * @description When the new plan starts. `prorate_immediately`: midnight today (Asia/Kathmandu) when nothing is owed; null when a payment is due. `next_billing_date`: the current expiry.
+             */
+            effective_date?: string | null;
+            /** @enum {string} */
+            proration_mode?: "prorate_immediately" | "next_billing_date";
+            /** @description `next_billing_date` only: one period of the new plan, whole NPR, offer applied, VAT included. Indicative. */
+            renewal_amount?: number | null;
         };
         PlanChangeResult: components["schemas"]["PlanChangeQuote"] & {
             checkout_session_id?: string | null;
             checkout_url?: string | null;
+            reason?: components["schemas"]["CheckoutSessionReason"];
+            proration?: components["schemas"]["CheckoutSessionProration"] | null;
+            plan_switch?: components["schemas"]["PlanSwitch"] | null;
+        };
+        /** @description The renew route's 200 when renewal credit pays the whole renewal. No session is opened. be-suqo subscriber/services/renewal.covered_by_credit_body. */
+        RenewalCoveredByCredit: {
+            detail: string;
+            /** @constant */
+            code: "covered_by_credit";
+            covered_by_credit: components["schemas"]["CoveredByCredit"];
+        };
+        CoveredByCredit: {
+            /** Format: date */
+            today?: string;
+            /** Format: date */
+            auto_renews_on?: string;
+            /** Format: date */
+            covered_until?: string | null;
+            plan_name?: string;
+            /** @example Monthly */
+            interval_label?: string;
+            /** @example NPR */
+            currency?: string;
+            /** Format: decimal */
+            renewal_price?: string;
+            /**
+             * Format: decimal
+             * @description Always "0.00" here.
+             */
+            you_pay?: string;
+            /** Format: decimal */
+            credit_left?: string;
+        };
+        /** @description The parent's MDR on one sub-seller's BYOP payments. Both null = no MDR. be-suqo ExternalTenantMdrSerializer (stored as company.Tenant cut_type/cut_value). */
+        SubSellerMdr: {
+            /**
+             * @description `FeeType`; same type as the sub-seller's SUQO fee.
+             * @enum {string|null}
+             */
+            mdr_type?: "percent" | "fixed" | null;
+            /**
+             * Format: decimal
+             * @description max_digits 14, 2 places, min 0. 0-100 for percent, NPR for fixed.
+             */
+            mdr_value?: string | null;
+        };
+        /** @description Partial update (PATCH): send either field or both. The saved result must have both set, or both null (no MDR). `mdr_type` must match the SUQO platform fee type on that sub-seller (Tenant.clean); `mdr_value` is 0 or more, and at most 100 for `percent` (DB constraints, reported under `non_field_errors`). */
+        UpdateSubSellerMdrRequest: {
+            /** @enum {string|null} */
+            mdr_type?: "percent" | "fixed" | null;
+            /** Format: decimal */
+            mdr_value?: string | null;
+        };
+        /** @description be-suqo ExternalFeeInvoiceSerializer (company.FeeInvoice). */
+        FeeInvoice: {
+            /** @example SQ-FI-000123 */
+            number?: string;
+            /** @description The issuing parent's `usr_…`, or `suqo`. */
+            issuer?: string;
+            /** @description The sub-seller that owes it, `usr_…`. */
+            payer?: string;
+            /**
+             * Format: date
+             * @description First day of the month the fees were frozen in (Nepal time).
+             */
+            period?: string;
+            /** @enum {string} */
+            mode?: "test" | "live";
+            /**
+             * Format: decimal
+             * @description 3 places.
+             */
+            amount?: string;
+            /**
+             * Format: decimal
+             * @description 3 places.
+             */
+            paid_amount?: string;
+            /** Format: date-time */
+            paid_at?: string | null;
+            /** @enum {string} */
+            status?: "open" | "paid";
+        };
+        FeeInvoiceListEnvelope: {
+            count?: number;
+            next?: string | null;
+            previous?: string | null;
+            results?: components["schemas"]["FeeInvoice"][];
         };
         /** @description General errors (auth, not-found). */
         DetailError: {
@@ -1281,6 +1548,7 @@ export interface components {
             created_at: string;
         };
         SubSellerKyc: {
+            /** @description On the sandbox nobody reviews KYC, so a submitted KYC (`KYC_VERIFICATION_PENDING`) is returned as `KYC_VERIFIED` straight away, with `verified_at` null. The stored status is unchanged, so `kyc.status_changed` deliveries still carry `KYC_VERIFICATION_PENDING`. Other statuses are returned as stored. (be-suqo `reported_kyc_status`.) */
             status: components["schemas"]["KycStatus"];
             /** @description Plain text, only while `status` is `KYC_RE_VERIFICATION`. */
             rejection_reason: string | null;
@@ -1474,8 +1742,8 @@ export interface components {
         PageSize: number;
         /** @description A payment method's `payment_type_id` from the BYOP payment-method list. */
         PaymentMethodId: string;
-        /** @description The bank account's `id`. */
-        BankAccountId: number;
+        /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+        BankAccountId: string;
     };
     requestBodies: never;
     headers: never;
@@ -1643,6 +1911,20 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            /** @description A plan change is scheduled for the current expiry (`scheduled_change`); cancel it first. be-suqo ExternalUpdateBillingCycleSerializer. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "A plan change is already scheduled; cancel it first."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
         };
     };
     resumeSubscription: {
@@ -1710,22 +1992,6 @@ export interface operations {
                     "application/json": components["schemas"]["PlanChangeQuote"];
                 };
             };
-            /** @description An inline field was sent with `pbp_id`, an inline field is missing, the amount is under 50, or the interval is out of range or `one_time`. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "amount": [
-                     *         "Not allowed with pbp_id; the plan sets this."
-                     *       ]
-                     *     }
-                     */
-                    "application/json": components["schemas"]["FieldError"];
-                };
-            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description Subscription not found, or `pbp_id` is not one of your active prices (be-suqo answers "Price not found." for the latter). */
@@ -1737,18 +2003,13 @@ export interface operations {
                     "application/json": components["schemas"]["DetailError"];
                 };
             };
-            /** @description The plan cannot be changed: same plan or inline price, expired, unpaid, cancelled, target plan unavailable, or a plan change payment is already pending. */
+            /** @description A field is invalid, keyed on the field (`amount` under 50, an inline field sent with `pbp_id`, a missing inline field, an out-of-range or `one_time` interval, an unknown `proration_mode`). Otherwise the plan cannot be changed: same plan or inline price, expired or expiring within 30 minutes (`prorate_immediately`), unpaid, cancelled or set to cancel, target plan unavailable, a plan change payment is already pending, or a plan change is already scheduled. Field errors were a 400 until be-suqo #1725; the view now raises them as 422 too. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "detail": "Resume the subscription before changing its plan."
-                     *     }
-                     */
-                    "application/json": components["schemas"]["DetailError"];
+                    "application/json": components["schemas"]["DetailError"] | components["schemas"]["FieldError"];
                 };
             };
         };
@@ -1786,22 +2047,6 @@ export interface operations {
                     "application/json": components["schemas"]["PlanChangeResult"];
                 };
             };
-            /** @description An inline field was sent with `pbp_id`, an inline field is missing, the amount is under 50, or the interval is out of range or `one_time`. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "amount": [
-                     *         "Not allowed with pbp_id; the plan sets this."
-                     *       ]
-                     *     }
-                     */
-                    "application/json": components["schemas"]["FieldError"];
-                };
-            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description Subscription not found, or `pbp_id` is not one of your active prices (be-suqo answers "Price not found." for the latter). */
@@ -1813,7 +2058,53 @@ export interface operations {
                     "application/json": components["schemas"]["DetailError"];
                 };
             };
-            /** @description The plan cannot be changed: same plan or inline price, expired, unpaid, cancelled, target plan unavailable, or a plan change payment is already pending. */
+            /** @description A field is invalid, keyed on the field (`amount` under 50, an inline field sent with `pbp_id`, a missing inline field, an out-of-range or `one_time` interval, an unknown `proration_mode`). Otherwise the plan cannot be changed: same plan or inline price, expired or expiring within 30 minutes (`prorate_immediately`), unpaid, cancelled or set to cancel, target plan unavailable, a plan change payment is already pending, or a plan change is already scheduled. Field errors were a 400 until be-suqo #1725; the view now raises them as 422 too. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"] | components["schemas"]["FieldError"];
+                };
+            };
+        };
+    };
+    cancelSubscriptionScheduledChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Subscription UUID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scheduled plan change cancelled. No body. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The subscription is not on your account, or no plan change is scheduled. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "No plan change is scheduled."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            /** @description A renewal was already paid at the new plan's price. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1821,7 +2112,7 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "detail": "Resume the subscription before changing its plan."
+                     *       "detail": "A renewal was already paid at the new plan's price, so the plan change can no longer be cancelled."
                      *     }
                      */
                     "application/json": components["schemas"]["DetailError"];
@@ -1868,6 +2159,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Renewal fully covered by renewal credit; nothing to pay. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewalCoveredByCredit"];
+                };
+            };
             /** @description Checkout session opened. */
             201: {
                 headers: {
@@ -2629,8 +2929,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The bank account's `id`. */
-                id: components["parameters"]["BankAccountId"];
+                /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+                public_id: components["parameters"]["BankAccountId"];
             };
             cookie?: never;
         };
@@ -2655,8 +2955,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The bank account's `id`. */
-                id: components["parameters"]["BankAccountId"];
+                /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+                public_id: components["parameters"]["BankAccountId"];
             };
             cookie?: never;
         };
@@ -2694,8 +2994,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The bank account's `id`. */
-                id: components["parameters"]["BankAccountId"];
+                /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+                public_id: components["parameters"]["BankAccountId"];
             };
             cookie?: never;
         };
@@ -2740,8 +3040,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The bank account's `id`. */
-                id: components["parameters"]["BankAccountId"];
+                /** @description The bank account's `id`, its `bnkac_…` public id (be-suqo */
+                public_id: components["parameters"]["BankAccountId"];
             };
             cookie?: never;
         };
@@ -2915,7 +3215,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The sub-seller's `usr_…` id. */
-                public_id: string;
+                user_public_id: string;
             };
             cookie?: never;
         };
@@ -2954,6 +3254,110 @@ export interface operations {
             403: components["responses"]["SubSellerForbidden"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["RateLimited"];
+        };
+    };
+    retrieveSubSellerMdr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The sub-seller's `usr_…` id, as returned in `SubSeller.id` (the same value you send as `Suqo-Account` under `withAccount()`). */
+                user_public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The MDR. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "mdr_type": "percent",
+                     *       "mdr_value": "2.50"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SubSellerMdr"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["SubSellerForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateSubSellerMdr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The sub-seller's `usr_…` id, as returned in `SubSeller.id` (the same value you send as `Suqo-Account` under `withAccount()`). */
+                user_public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "mdr_type": "percent",
+                 *       "mdr_value": "2.50"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateSubSellerMdrRequest"];
+            };
+        };
+        responses: {
+            /** @description The MDR as saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubSellerMdr"];
+                };
+            };
+            /** @description `mdr_type` does not match the SUQO fee type (keyed `mdr_type`), a negative `mdr_value` (keyed `mdr_value`), or only one of the two set, or a percent over 100 (keyed `non_field_errors`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["SubSellerForbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listFeeInvoices: {
+        parameters: {
+            query?: {
+                /** @description Page number (1-indexed). */
+                page?: components["parameters"]["Page"];
+                /** @description Results per page (max 100). */
+                page_size?: components["parameters"]["PageSize"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of fee invoices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeInvoiceListEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["SubSellerForbidden"];
         };
     };
     retrieveNotificationSettings: {

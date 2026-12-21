@@ -6,6 +6,10 @@ import type {
   CheckoutSucceededEvent,
   KycStatusChangedEvent,
   SubscriptionRenewalReminderEvent,
+  SubscriptionPlanChangedEvent,
+  SubscriptionScheduledChangeCancelledEvent,
+  InvoiceIssuedEvent,
+  InvoiceReminderEvent,
   SubscriptionStatusChangedEvent,
   WebhookEvent,
 } from "../../src/index.js";
@@ -129,12 +133,62 @@ const renewalReminder: SubscriptionRenewalReminderEvent = {
   delivery_id: "0b7c1f7e-0d7a-4a63-9f43-0f1b0f6f2c11",
 };
 
+// No captured deliveries yet: be-suqo Swagger's own examples (PlanChangedWebhookPayload,
+// ScheduledChangeCancelledWebhookPayload) and emit_invoice_event / emit_fee_reminder for invoices.
+const planChanged: SubscriptionPlanChangedEvent = {
+  event: "subscription.plan_changed",
+  subscription_id: "e403e090-6bfb-4739-a6d7-0d4bd2ac69f5",
+  previous_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+  new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
+  source: "prorate_immediately",
+  effective_date: "2026-12-09T10:15:00+05:45",
+  credit_added: "0.00",
+  credit_balance: "0.00",
+  new_expiry_date: "2027-01-21",
+  delivery_id: "2c9d4f1e-8a7b-4c3d-9e2f-1a0b9c8d7e6f",
+};
+
+const scheduledChangeCancelled: SubscriptionScheduledChangeCancelledEvent = {
+  event: "subscription.scheduled_change_cancelled",
+  subscription_id: "e403e090-6bfb-4739-a6d7-0d4bd2ac69f5",
+  reason: "seller_cancelled",
+  pbp_id: "pbp_7a2e4c91b",
+  custom: null,
+  effective_date: "2027-01-09T10:15:00+05:45",
+  delivery_id: "4e1a2b3c-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+};
+
+const invoiceIssued: InvoiceIssuedEvent = {
+  event: "invoice.issued",
+  invoice_id: "SQ-FI-000123",
+  issuer: "suqo",
+  account_id: "usr_gQV4xD8CBrj8Aj8x",
+  period: "2026-11",
+  mode: "live",
+  amount: "152.500",
+  paid_amount: "0.000",
+  status: "open",
+  paid_at: null,
+  delivery_id: "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d",
+};
+
+const invoiceReminder: InvoiceReminderEvent = {
+  event: "invoice.reminder",
+  account_id: "usr_gQV4xD8CBrj8Aj8x",
+  period: "2026-11",
+  days_from_month_end: 3,
+  overdue: true,
+  amount_due: "152.500",
+  invoice_ids: ["SQ-FI-000123"],
+  delivery_id: "8c9d0e1f-2a3b-4c4d-9e5f-6a7b8c9d0e1f",
+};
+
 // The pre-fix shape (`items` with no `line_items`) must no longer type-check.
 // @ts-expect-error — `items` is not the wire key; `line_items` is required.
 const oldShape: CheckoutSucceededEvent = { event: "checkout.succeeded", session_id: "cks_1", amount: "1.00", status: "succeeded", items: [{ pbp_id: "pbp_1" }] };
 
 describe("WebhookEvent types match the backend's captured deliveries", () => {
-  const all: WebhookEvent[] = [catalogueSucceeded, renewalSucceeded, inlineFailed, statusChanged, apiKeyCreated, apiKeyDeleted, kycRejected, renewalReminder];
+  const all: WebhookEvent[] = [catalogueSucceeded, renewalSucceeded, inlineFailed, statusChanged, apiKeyCreated, apiKeyDeleted, kycRejected, renewalReminder, planChanged, scheduledChangeCancelled, invoiceIssued, invoiceReminder];
 
   it("every sample narrows on `event`", () => {
     expect(all.map((e) => e.event)).toEqual([
@@ -146,6 +200,10 @@ describe("WebhookEvent types match the backend's captured deliveries", () => {
       "api_key.deleted",
       "kyc.status_changed",
       "subscription.renewal_reminder",
+      "subscription.plan_changed",
+      "subscription.scheduled_change_cancelled",
+      "invoice.issued",
+      "invoice.reminder",
     ]);
     expect(oldShape.event).toBe("checkout.succeeded");
   });

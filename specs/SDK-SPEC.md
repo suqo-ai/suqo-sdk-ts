@@ -23,13 +23,14 @@ The SDK wraps exactly the documented API surface:
 | ---------------- | --------------------------------------------------------------------------------------------------- | --------------- |
 | Products         | `list`                                                                                              | Specified       |
 | Checkout sessions | `create`, `retrieve`                                                                               | Specified       |
-| Subscriptions    | `list`, `retrieve`, `create` (legacy), `cancel`, `resume`, `renew`, `updateBillingCycle`, `changePreview`, `change` | Specified       |
+| Subscriptions    | `list`, `retrieve`, `create` (legacy), `cancel`, `resume`, `renew`, `updateBillingCycle`, `changePreview`, `change`, `cancelScheduledChange` | Specified       |
 | Customers        | `list`, `retrieve`, `create`, `update`                                                              | Specified (§11) |
 | Webhooks         | `verify` (local, no HTTP); `list`, `create`, `retrieve`, `replace`, `update`, `delete`, `retrieveSecret`, `testDelivery` | Specified       |
 | Payouts          | `create`, `list`, `retrieve`                                                                        | Specified       |
 | Bank accounts    | `list`, `create`, `retrieve`, `update`, `delete`, `sendOtp`                                         | Specified       |
 | BYOP             | `listPaymentMethods`, `replaceCredentials`, `updateProcessingFee`                                                | Specified       |
-| Sub-sellers      | `list`, `autoPaging`, `register`, `requestConsent`, `verifyConsent`, `resubmitKyc`; `client.withAccount(id)` | Specified       |
+| Sub-sellers      | `list`, `autoPaging`, `register`, `requestConsent`, `verifyConsent`, `resubmitKyc`, `retrieveMdr`, `updateMdr`; `client.withAccount(id)` | Specified       |
+| Fee invoices     | `list`, `autoPaging`                                                                                | Specified       |
 | Notification settings | `retrieve`, `update` (on a `withAccount()` client only)                                      | Specified       |
 
 The SDK is **server-side only**. The API key is full-access and scoped to a
@@ -109,7 +110,8 @@ client.products.list({ page?, pageSize? })
                  -> paginated Product list
 
 client.checkoutSessions.create({ items, returnUrl, customerId? })
-                 -> CheckoutSessionResponse { publicId, expiresAt, checkoutUrl }
+                 -> CheckoutSessionResponse { publicId, expiresAt, checkoutUrl,
+                                              reason, proration, planSwitch }
                     (recommended way to collect payment; 1-10 items; rate-limited, §10)
 client.checkoutSessions.retrieve(id)
                  -> CheckoutSession   (open sessions only; 404 once paid/expired)
@@ -126,14 +128,25 @@ client.subscriptions.cancel(id)
 client.subscriptions.resume(id)
                  -> { message }
 client.subscriptions.renew(subscriptionId)
-                 -> CheckoutSessionResponse   (POST /subscription/renew/, singular)
+                 -> SubscriptionRenewal = CheckoutSessionResponse   (201)
+                                        | RenewalCoveredByCredit { detail, code: "covered_by_credit",
+                                                                   coveredByCredit }   (200: credit pays it all,
+                                                                   no session)
+                    (POST /subscription/renew/, singular)
 client.subscriptions.updateBillingCycle({ subscriptionId, nextBillingCycle })
                  -> { message }
 client.subscriptions.changePreview(id, PlanChangeParams)
                  -> PlanChangeQuote   (POST /subscriptions/{id}/change-preview/; changes nothing)
 client.subscriptions.change(id, PlanChangeParams)
-                 -> PlanChangeQuote   (POST /subscriptions/{id}/change/; an upgrade sets checkoutUrl)
-                    PlanChangeParams = { pbpId } | { name, amount, intervalType, intervalCount }
+                 -> PlanChangeQuote   (POST /subscriptions/{id}/change/; an upgrade sets checkoutUrl,
+                                       plus reason/proration/planSwitch for its session)
+                    PlanChangeParams = ({ pbpId } | { name, amount, intervalType, intervalCount })
+                                       & { prorationMode?: "prorate_immediately" | "next_billing_date" }
+                    next_billing_date books the change for the current expiry
+                    (Subscription.scheduledChange); nothing is paid now
+client.subscriptions.cancelScheduledChange(id)
+                 -> void   (DELETE /subscriptions/{id}/scheduled-change/, 204;
+                            422 once scheduledChange.locked)
 
 client.customers.list({ page?, pageSize? })
                  -> paginated Customer list
@@ -164,7 +177,8 @@ client.bankAccounts.list()
                  -> BankAccount[]   (unpaginated; one per seller today)
 client.bankAccounts.create({ bankName, accountName, accountNumber, branch })
                  -> BankAccount   (starts unverified)
-client.bankAccounts.retrieve(id)      -> BankAccount   (id is an integer)
+client.bankAccounts.retrieve(id)      -> BankAccount   (id is the `bnkac_…` string; an integer
+                                        before 2.5.0, be-suqo #1725)
 client.bankAccounts.sendOtp(id)       -> void   (emails a 6-digit code, valid 10 min)
 client.bankAccounts.update(id, { code, bankName?, accountName?, accountNumber?, branch? })
                  -> BankAccount   (PATCH; verifies; every edit needs a fresh code;
@@ -197,6 +211,14 @@ client.subSellers.verifyConsent(consentId, { code })
                  -> SubSeller   (POST /sub-sellers/consent/{consentId}/verify/)
 client.subSellers.resubmitKyc(subSellerId, params)
                  -> SubSeller   (multipart PATCH /sub-sellers/{subSellerId}/kyc/; at least one field)
+client.subSellers.retrieveMdr(subSellerId)
+                 -> SubSellerMdr { mdrType, mdrValue }   (GET /sub-sellers/{subSellerId}/mdr/)
+client.subSellers.updateMdr(subSellerId, { mdrType?, mdrValue? })
+                 -> SubSellerMdr   (PATCH /sub-sellers/{subSellerId}/mdr/, partial; at least one
+                    field; both null clears; type must match SUQO's fee type)
+client.feeInvoices.list({ page?, pageSize? }) / .autoPaging()
+                 -> paginated FeeInvoice list (yours and SUQO's on your sub-seller links;
+                    refused with Suqo-Account)
 client.withAccount(id).notificationSettings.retrieve()
                  -> NotificationSettings { buyerEmailNotificationsEnabled, buyerSmsNotificationsEnabled }
 client.withAccount(id).notificationSettings.update(params)
@@ -204,8 +226,9 @@ client.withAccount(id).notificationSettings.update(params)
 ```
 
 - **Acting as a sub-seller.** `Suqo-Account` is sent only from a `withAccount()`
-  client (or the `account` option). Every `subSellers` method is refused by the
-  API with that header, so the SDK throws `SuqoConfigError` before the request.
+  client (or the `account` option). Every `subSellers` method and
+  `feeInvoices.list` is refused by the API with that header, so the SDK throws
+  `SuqoConfigError` before the request.
   `notificationSettings` needs it (the API answers 400 without it), so the SDK
   throws `SuqoConfigError` on a client without an account.
 
@@ -306,6 +329,15 @@ duplicate subscription case, cancelling a one-time purchase, or
 `code` is never mistaken for a field. Consumers can rely on the class, not
 the wire shape.
 
+**Plan changes answer 422 for field errors too.** Since be-suqo #1725,
+`subscriptions.changePreview`/`change` raise invalid fields (e.g. `amount`
+under 50, an inline field with `pbpId`) as a field-keyed 422, not a 400, so
+they arrive as `ServerError` with `status` 422 and the field errors in
+`rawBody`, like the refusals ("same plan", "a plan change is already
+scheduled"). `cancelScheduledChange` (locked) and `updateBillingCycle`
+(a change is scheduled) answer 422 the same way. Whether 422 should map to
+`ValidationError` is an open decision (sync PR).
+
 `SuqoConfigError` is deliberately distinct from the HTTP errors: it signals a
 programmer/config mistake caught before any request is attempted — whether that's
 at `SuqoClient` construction, or a call-time argument that would otherwise silently
@@ -360,8 +392,11 @@ Event payloads (`checkout.succeeded`, `checkout.failed`,
 `subscription.status_changed`, `subscription.renewal_reminder`
 (`{ event, subscription_id, reminder_type, scheduled_at }`, typed from be-suqo
 source since Swagger documents no payload for it), and the `api_key.*` events — `api_key.created`,
-`api_key.deleted`, `api_key.expiring_soon`, `api_key.expired` — and
-`kyc.status_changed`) are documented
+`api_key.deleted`, `api_key.expiring_soon`, `api_key.expired` —
+`kyc.status_changed`, `subscription.plan_changed`,
+`subscription.scheduled_change_cancelled` (from be-suqo's Swagger payload
+definitions), and `invoice.issued`, `invoice.paid`, `invoice.reminder` (from
+be-suqo source, `payout/services/fee_webhooks.py`; Swagger documents no payload)) are documented
 as types. Every delivery carries `delivery_id` (also the `X-SUQO-Delivery-Id`
 header, the same across retries); it is optional on the types for events whose
 deliveries predate it. `amount` is a **decimal
