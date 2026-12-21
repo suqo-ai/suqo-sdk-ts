@@ -9,6 +9,23 @@ From 2.2.2 on, release-please writes each entry from the Conventional Commit mes
 since the last release (`feat:` → Added, `fix:` → Fixed, `feat!:` → a major). Edit the entry in
 the release PR before merging it if it needs more context than the commit titles give.
 
+## [2.5.0](https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.4.0...v2.5.0) (2026-12-21)
+
+
+### Added
+
+* `subscriptions.renew()` resolves `RenewalCoveredByCredit` when renewal credit pays the whole renewal ([5cc137d](https://github.com/suqo-ai/suqo-sdk-ts/commit/5cc137d37f61245316747691a8d6be9fedbfeafd))
+* add `subSellers.retrieveMdr()`/`updateMdr()` (your MDR on a sub-seller's BYOP payments) and the `feeInvoices` resource ([5cc137d](https://github.com/suqo-ai/suqo-sdk-ts/commit/5cc137d37f61245316747691a8d6be9fedbfeafd))
+* book a plan change for the next billing date with `prorationMode`, cancel it with `subscriptions.cancelScheduledChange()`, and read `Subscription.scheduledChange` and `creditBalance` ([5cc137d](https://github.com/suqo-ai/suqo-sdk-ts/commit/5cc137d37f61245316747691a8d6be9fedbfeafd))
+* plan-change quotes carry `currentPlan`, `newPlan`, `creditAdded`, `effectiveDate`, `prorationMode` and `renewalAmount`, and checkout session responses carry `reason`, `proration` and `planSwitch` ([5cc137d](https://github.com/suqo-ai/suqo-sdk-ts/commit/5cc137d37f61245316747691a8d6be9fedbfeafd))
+* type the `subscription.plan_changed`, `subscription.scheduled_change_cancelled` and `invoice.*` webhook events ([5cc137d](https://github.com/suqo-ai/suqo-sdk-ts/commit/5cc137d37f61245316747691a8d6be9fedbfeafd))
+
+
+### Fixed
+
+* `subscriptions.change()`/`changePreview()` decode a response without `current_plan`, `new_plan` or `proration_mode` ([5cc137d](https://github.com/suqo-ai/suqo-sdk-ts/commit/5cc137d37f61245316747691a8d6be9fedbfeafd))
+* bank account ids are `bnkac_…` strings: `BankAccount.id` is a string and `bankAccounts.retrieve/update/delete/sendOtp(id)` take one (a number is still accepted) (be-suqo [#1725](https://github.com/suqo-ai/suqo-sdk-ts/issues/1725)) ([5cc137d](https://github.com/suqo-ai/suqo-sdk-ts/commit/5cc137d37f61245316747691a8d6be9fedbfeafd))
+
 ## [2.4.0](https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.3.0...v2.4.0) (2026-12-11)
 
 
