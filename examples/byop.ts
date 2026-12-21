@@ -1,8 +1,9 @@
 /**
- * BYOP (bring your own payment): list payment methods, then optionally set one method's fee or
- * save your eSewa credentials.
+ * BYOP (bring your own payment): list payment methods, then optionally turn one on or off, set
+ * its fee, or save your eSewa credentials.
  *
  * Read-only unless you opt in:
+ * - BYOP_PAYMENT_METHOD_ID and BYOP_ACTIVE ("true" or "false") turn that method on or off.
  * - BYOP_PAYMENT_METHOD_ID and BYOP_FEE set that method's processing fee ("clear" removes it).
  * - BYOP_ESEWA_METHOD_ID, ESEWA_PRODUCT_CODE and ESEWA_SECRET save your eSewa credentials;
  *   add ESEWA_INTENT_SECRET (your Intent access key) to turn on eSewa mobile payments. This
@@ -11,6 +12,7 @@
  *
  * Run with a sandbox key — either inline, or via a .env file (see examples/README.md):
  *   SUQO_API_KEY=su_test_key_... npx tsx examples/byop.ts
+ *   SUQO_API_KEY=su_test_key_... BYOP_PAYMENT_METHOD_ID=<paymentTypeId> BYOP_ACTIVE=true npx tsx examples/byop.ts
  *   SUQO_API_KEY=su_test_key_... BYOP_PAYMENT_METHOD_ID=<paymentTypeId> BYOP_FEE=1.75 npx tsx examples/byop.ts
  *   SUQO_API_KEY=su_test_key_... BYOP_ESEWA_METHOD_ID=<paymentTypeId> ESEWA_PRODUCT_CODE=EPAYTEST \
  *     ESEWA_SECRET=... ESEWA_INTENT_SECRET=... npx tsx examples/byop.ts
@@ -24,11 +26,26 @@ const methods = await suqo.byop.listPaymentMethods();
 for (const m of methods) {
   console.log(
     `${m.paymentType.padEnd(18)} ${m.paymentTypeId}  fee=${m.fee ?? "n/a"}  ` +
-      `configured=${m.isConfigured}  verified=${m.isVerified ?? "not checked"}`,
+      `active=${m.isActive}  configured=${m.isConfigured}  verified=${m.isVerified ?? "not checked"}`,
   );
 }
 
 const id = process.env.BYOP_PAYMENT_METHOD_ID;
+const active = process.env.BYOP_ACTIVE;
+if (id && (active === "true" || active === "false")) {
+  try {
+    // A method can't be turned on before its credentials are saved, and one must stay on once
+    // you have a verified one; both are a ValidationError on is_active.
+    const updated = await suqo.byop.updatePaymentMethod(id, { isActive: active === "true" });
+    console.log(`\n${updated.paymentType} is now ${updated.isActive ? "on" : "off"}.`);
+  } catch (err) {
+    if (err instanceof PermissionDeniedError) console.error(`\nNot on BYOP: ${err.message}`);
+    else if (err instanceof ValidationError)
+      console.error("\nRejected:", err.fieldErrors, err.message);
+    else throw err;
+  }
+}
+
 const fee = process.env.BYOP_FEE;
 if (id && fee) {
   try {

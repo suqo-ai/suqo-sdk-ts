@@ -167,6 +167,7 @@ suqo.bankAccounts.sendOtp(id)                               // -> void (emails t
 suqo.bankAccounts.update(id, { code, ...details })          // -> BankAccount (PATCH, verifies)
 suqo.bankAccounts.delete(id)                                // -> void
 suqo.byop.listPaymentMethods()                              // -> PaymentMethod[] (unpaginated)
+suqo.byop.updatePaymentMethod(paymentMethodId, { isActive })     // -> PaymentMethod (PATCH, on/off at checkout)
 suqo.byop.replaceCredentials(paymentMethodId, credentials)     // -> void (PATCH, replaces full set)
 suqo.byop.updateProcessingFee(paymentMethodId, { processingFee })     // -> ByopFee (PATCH, null clears)
 suqo.subSellers.list({ page?, pageSize? })                  // -> Page<SubSeller>
