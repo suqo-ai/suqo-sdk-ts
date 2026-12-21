@@ -207,6 +207,7 @@ describe("contract: outgoing request shape", () => {
       ["webhooks.retrieveSecret()", (c: SuqoClient) => c.webhooks.retrieveSecret(), "GET", "/api/v1/webhooks/secret/"],
       ["webhooks.testDelivery(id)", (c: SuqoClient) => c.webhooks.testDelivery("whk_contract01"), "POST", "/api/v1/webhooks/whk_contract01/test-delivery/"],
       ["byop.listPaymentMethods()", (c: SuqoClient) => c.byop.listPaymentMethods(), "GET", "/api/v1/byop/payment-methods/"],
+      ["byop.updatePaymentMethod(id)", (c: SuqoClient) => c.byop.updatePaymentMethod("pm_contract01", { isActive: true }), "PATCH", "/api/v1/byop/payment-methods/pm_contract01/"],
       ["byop.replaceCredentials(id)", (c: SuqoClient) => c.byop.replaceCredentials("pm_contract01", { paymentType: "khalti", merchantSecret: "s" }), "PATCH", "/api/v1/byop/credentials/pm_contract01/"],
       ["byop.updateProcessingFee(id)", (c: SuqoClient) => c.byop.updateProcessingFee("pm_contract01", { processingFee: "1.75" }), "PATCH", "/api/v1/byop/fees/pm_contract01/"],
       ["subSellers.list()", (c: SuqoClient) => c.subSellers.list(), "GET", "/api/v1/sub-sellers/"],
@@ -336,6 +337,11 @@ describe("contract: outgoing request shape", () => {
 
     it("webhooks.update() — only the fields being changed", async () => {
       await client().webhooks.update("whk_contract01", { isActive: false });
+      expect(getLastRequest()?.body).toEqual({ is_active: false });
+    });
+
+    it("byop.updatePaymentMethod() — is_active only", async () => {
+      await client().byop.updatePaymentMethod("pm_contract01", { isActive: false });
       expect(getLastRequest()?.body).toEqual({ is_active: false });
     });
 

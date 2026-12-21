@@ -368,7 +368,7 @@ export interface paths {
         };
         /**
          * List payment methods
-         * @description The account's payment methods, hidden ones included (`is_active=false`). Not paginated. A method's `payment_type_id` is the id the credentials and fee routes take. Show, hide and reorder stay on the dashboard. Not gated on BYOP: an account not on BYOP still gets its list (captured 2026-11-20 on test-dev; only the credentials and fee writes answer `ByopForbidden`).
+         * @description The account's payment methods, hidden ones included (`is_active=false`). Not paginated. A method's `payment_type_id` is the id the credentials, fee and status routes take. Reorder stays on the dashboard. Not gated on BYOP: an account not on BYOP still gets its list (captured 2026-11-20 on test-dev; only the credentials, fee and status writes answer `ByopForbidden`).
          */
         get: operations["listByopPaymentMethods"];
         put?: never;
@@ -420,6 +420,27 @@ export interface paths {
          *     NOTE (write op): not auto-retryable until idempotency ships.
          */
         patch: operations["updateByopProcessingFee"];
+        trace?: never;
+    };
+    "/api/v1/byop/payment-methods/{payment_method_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Turn a payment method on or off
+         * @description Turns one payment method on (`is_active=true`) or off (`is_active=false`) at checkout. The method keeps its `order`; reorder stays on the dashboard. A method can't be turned on until its credentials are saved, and at least one method must stay on once the account has a verified one. Returns the method's row, same shape as `listByopPaymentMethods`. Same throttle scope as the other BYOP writes (`byop`, 10 a minute by default, `THROTTLE_RATE_BYOP`). Swagger's operationId is `byop_payment-methods_partial_update` (be-suqo `ExternalBYOPPaymentMethodStatusView`, `BYOP_PAYMENT_METHOD_STATUS_DOCS`). An unknown id is a 404 whatever the body.
+         *     NOTE (write op): not auto-retryable until idempotency ships.
+         */
+        patch: operations["updateByopPaymentMethod"];
         trace?: never;
     };
     "/api/v1/customers/": {
@@ -1316,7 +1337,7 @@ export interface components {
             company_id: string;
             /**
              * Format: uuid
-             * @description The id the BYOP credentials and fee routes take.
+             * @description The id the BYOP credentials, fee and status routes take.
              */
             payment_type_id: string;
             /** @description Gateway, e.g. "esewa", "khalti", "nps", "connectips", "fonepay-checkout" (captured 2026-11-20; Swagger's credential list says "fonepay", an internal name — backend confirmed "fonepay-checkout" is correct). */
@@ -1324,7 +1345,7 @@ export interface components {
             alias?: string | null;
             logo?: string | null;
             order: number;
-            /** @description false when hidden. */
+            /** @description false when turned off (hidden at checkout). */
             is_active: boolean;
             /** @description Gateway commission in percent (decimal string). On BYOP, your own `processing_fee` ("0.00" when unset); null for Khalti/NPS and cash, and may be null off BYOP (captured for Suqo's own `suqo_uat`). */
             fee?: string | null;
@@ -1342,6 +1363,10 @@ export interface components {
          */
         ByopCredentials: {
             [key: string]: string | boolean;
+        };
+        UpdateByopPaymentMethodRequest: {
+            /** @description true turns the method on at checkout, false turns it off. */
+            is_active: boolean;
         };
         UpdateByopFeeRequest: {
             /**
@@ -2619,6 +2644,53 @@ export interface operations {
                      * @example {
                      *       "processing_fee": [
                      *         "This gateway reports its own fee on each payment."
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["ByopForbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    updateByopPaymentMethod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A payment method's `payment_type_id` from the BYOP payment-method list. */
+                payment_method_id: components["parameters"]["PaymentMethodId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateByopPaymentMethodRequest"];
+            };
+        };
+        responses: {
+            /** @description Payment method updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethod"];
+                };
+            };
+            /** @description `is_active` missing or not a boolean; turned on before credentials are saved ("Configure <gateway> before turning it on."), or for a method that can't be BYOP ("<gateway> isn't available with your own payment account."); or turned off when it would leave no method on ("At least one payment method must stay active."). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "is_active": [
+                     *         "Configure eSewa before turning it on."
                      *       ]
                      *     }
                      */

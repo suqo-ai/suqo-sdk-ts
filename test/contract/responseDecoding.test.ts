@@ -313,6 +313,12 @@ describe("contract: response decoding", () => {
     ).resolves.toBeUndefined();
   });
 
+  it("byop.updatePaymentMethod() decodes the method's row in camelCase", async () => {
+    const pm = await client().byop.updatePaymentMethod(mockPaymentMethod.payment_type_id, { isActive: true });
+    expect(pm).toMatchObject({ paymentTypeId: mockPaymentMethod.payment_type_id, isActive: true });
+    expect(pm).not.toHaveProperty("is_active");
+  });
+
   it("decimal-shaped fields (price, total_subscribers) stay strings end to end, never coerced to number", async () => {
     const page = await client().products.list();
     const price = page.results[0]?.plan[0]?.billingPeriods[0]?.price;

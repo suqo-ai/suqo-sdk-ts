@@ -28,7 +28,7 @@ The SDK wraps exactly the documented API surface:
 | Webhooks         | `verify` (local, no HTTP); `list`, `create`, `retrieve`, `replace`, `update`, `delete`, `retrieveSecret`, `testDelivery` | Specified       |
 | Payouts          | `create`, `list`, `retrieve`                                                                        | Specified       |
 | Bank accounts    | `list`, `create`, `retrieve`, `update`, `delete`, `sendOtp`                                         | Specified       |
-| BYOP             | `listPaymentMethods`, `replaceCredentials`, `updateProcessingFee`                                                | Specified       |
+| BYOP             | `listPaymentMethods`, `updatePaymentMethod`, `replaceCredentials`, `updateProcessingFee`                         | Specified       |
 | Sub-sellers      | `list`, `autoPaging`, `register`, `requestConsent`, `verifyConsent`, `resubmitKyc`, `retrieveMdr`, `updateMdr`; `client.withAccount(id)` | Specified       |
 | Fee invoices     | `list`, `autoPaging`                                                                                | Specified       |
 | Notification settings | `retrieve`, `update` (on a `withAccount()` client only)                                      | Specified       |
@@ -186,6 +186,10 @@ client.bankAccounts.update(id, { code, bankName?, accountName?, accountNumber?, 
 client.bankAccounts.delete(id)        (204, resolves void)
 client.byop.listPaymentMethods()
                  -> PaymentMethod[]   (unpaginated; hidden methods included)
+client.byop.updatePaymentMethod(paymentMethodId, { isActive })
+                 -> PaymentMethod   (PATCH; turns the method on or off at checkout;
+                                     keeps its order; refused until credentials are
+                                     saved, or when it would leave no method on)
 client.byop.replaceCredentials(paymentMethodId, credentials)
                  -> void   (PATCH; replaces the full set; keys sent snake_case;
                             credentials carry paymentType, never sent;
@@ -233,7 +237,7 @@ client.withAccount(id).notificationSettings.update(params)
   throws `SuqoConfigError` on a client without an account.
 
 - **BYOP needs the account switched on by Suqo.** Until then every `byop`
-  write (`replaceCredentials`, `updateProcessingFee`) answers `403` `detail: "Your own
+  write (`updatePaymentMethod`, `replaceCredentials`, `updateProcessingFee`) answers `403` `detail: "Your own
   payment account isn't enabled."` → `PermissionDeniedError`.
   `listPaymentMethods` is not gated on BYOP (its 403 is only the usual KYC /
   key refusal). `replaceCredentials` is named for what it does (replace the
@@ -436,8 +440,9 @@ host application.
 ## 10. Rate limiting
 
 Rate limiting is enforced on `POST /checkout-sessions/`
-(`checkoutSessions.create`), 20 sessions a minute per account, on the two
-BYOP writes (`byop.replaceCredentials`, `byop.updateProcessingFee`; limit not published),
+(`checkoutSessions.create`), 20 sessions a minute per account, on the three
+BYOP writes (`byop.updatePaymentMethod`, `byop.replaceCredentials`, `byop.updateProcessingFee`; one
+shared limit, 10 a minute per account by default, be-suqo `THROTTLE_RATE_BYOP`),
 on `subSellers.register`, `requestConsent` and `resubmitKyc` (one shared limit,
 10 an hour per account by default), on `subSellers.verifyConsent` (20 an hour
 per account by default, be-suqo `THROTTLE_RATE_SUB_SELLER_CONSENT`), on `webhooks.testDelivery` (10 a minute per account by default),

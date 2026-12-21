@@ -4,6 +4,7 @@ import type {
   ByopFee,
   PaymentMethod,
   UpdateByopFeeParams,
+  UpdateByopPaymentMethodParams,
 } from "../models/index.js";
 import { SuqoConfigError } from "../errors/index.js";
 import { assertPathId } from "../utils/index.js";
@@ -80,7 +81,8 @@ export class ByopResource {
 
   /**
    * Every payment method on your account, hidden ones included. Not paginated. Use a method's
-   * `paymentTypeId` with {@link ByopResource.replaceCredentials} and {@link ByopResource.updateProcessingFee}.
+   * `paymentTypeId` with {@link ByopResource.replaceCredentials}, {@link ByopResource.updateProcessingFee}
+   * and {@link ByopResource.updatePaymentMethod}.
    */
   async listPaymentMethods(): Promise<PaymentMethod[]> {
     const wire = await this.#http.request<WirePaymentMethod[]>({
@@ -134,5 +136,31 @@ export class ByopResource {
       body: { processing_fee: params.processingFee },
     });
     return { processingFee: wire.processing_fee ?? null };
+  }
+
+  /**
+   * Turns one payment method on (`isActive: true`) or off (`isActive: false`) at checkout. The
+   * method keeps its `order`; reordering stays on the dashboard. Refused with a `ValidationError`
+   * keyed on `is_active` when turning on a method whose credentials aren't saved yet (`"Configure
+   * eSewa before turning it on."`) or one that can't be used on BYOP, and when turning off would
+   * leave no method on once you have a verified one (`"At least one payment method must stay
+   * active."`). Returns the method's row, as {@link ByopResource.listPaymentMethods} does.
+   * Rate-limited (`RateLimitError`). Not auto-retryable (SDK-SPEC.md §8, §12).
+   */
+  async updatePaymentMethod(
+    paymentMethodId: string,
+    params: UpdateByopPaymentMethodParams,
+  ): Promise<PaymentMethod> {
+    assertPathId(paymentMethodId, "byop.updatePaymentMethod");
+    // `is_active` is required on the wire; an omitted key would be a 400 after a round trip.
+    if (typeof params?.isActive !== "boolean") {
+      throw new SuqoConfigError("byop.updatePaymentMethod() requires isActive (a boolean)");
+    }
+    const wire = await this.#http.request<WirePaymentMethod, unknown>({
+      method: "PATCH",
+      path: `${BYOP_PATH}/payment-methods/${encodeURIComponent(paymentMethodId)}`,
+      body: { is_active: params.isActive },
+    });
+    return deserializePaymentMethod(wire);
   }
 }

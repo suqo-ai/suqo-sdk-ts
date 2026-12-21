@@ -78,7 +78,7 @@ export class SuqoClient {
   readonly payouts: PayoutsResource;
   /** Add, verify (emailed code), edit and delete the bank account payouts go to (SDK-SPEC.md §5). */
   readonly bankAccounts: BankAccountsResource;
-  /** BYOP: list payment methods, replace your own gateway credentials and set the processing fee (SDK-SPEC.md §5). */
+  /** BYOP: list payment methods, turn one on or off, replace your own gateway credentials and set the processing fee (SDK-SPEC.md §5). */
   readonly byop: ByopResource;
   /** Register the businesses you act for, ask for consent, and follow or resubmit their KYC. */
   readonly subSellers: SubSellersResource;

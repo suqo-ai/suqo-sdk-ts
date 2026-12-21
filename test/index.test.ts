@@ -11,6 +11,7 @@ import type {
   PaymentMethod,
   ByopCredentials,
   UpdateByopFeeParams,
+  UpdateByopPaymentMethodParams,
   ByopFee,
   WebhookTestDelivery,
   SubSeller,
@@ -88,9 +89,11 @@ describe("public export surface", () => {
   it("exports every payout, bank-account and BYOP model type from the package root", () => {
     const credentials: ByopCredentials = { paymentType: "khalti", merchantSecret: "s" };
     const fee: UpdateByopFeeParams = { processingFee: null };
+    const status: UpdateByopPaymentMethodParams = { isActive: true };
     const shapes: [Payout?, BankAccount?, CreateBankAccountParams?, UpdateBankAccountParams?, PaymentMethod?, ByopFee?] = [];
     expect(credentials.paymentType).toBe("khalti");
     expect(fee.processingFee).toBeNull();
+    expect(status.isActive).toBe(true);
     expect(shapes).toEqual([]);
   });
 

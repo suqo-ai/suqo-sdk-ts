@@ -789,10 +789,10 @@ paths:
       summary: List payment methods
       description: >
         The account's payment methods, hidden ones included (`is_active=false`).
-        Not paginated. A method's `payment_type_id` is the id the credentials
-        and fee routes take. Show, hide and reorder stay on the dashboard.
+        Not paginated. A method's `payment_type_id` is the id the credentials,
+        fee and status routes take. Reorder stays on the dashboard.
         Not gated on BYOP: an account not on BYOP still gets its list (captured
-        2026-11-20 on test-dev; only the credentials and fee writes answer
+        2026-11-20 on test-dev; only the credentials, fee and status writes answer
         `ByopForbidden`).
       responses:
         '200':
@@ -896,6 +896,53 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/FieldError' }
               example: { processing_fee: ["This gateway reports its own fee on each payment."] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ByopForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/byop/payment-methods/{payment_method_id}/:
+    patch:
+      operationId: updateByopPaymentMethod
+      tags: [Byop]
+      summary: Turn a payment method on or off
+      description: >
+        Turns one payment method on (`is_active=true`) or off
+        (`is_active=false`) at checkout. The method keeps its `order`; reorder
+        stays on the dashboard. A method can't be turned on until its
+        credentials are saved, and at least one method must stay on once the
+        account has a verified one. Returns the method's row, same shape as
+        `listByopPaymentMethods`. Same throttle scope as the other BYOP writes
+        (`byop`, 10 a minute by default, `THROTTLE_RATE_BYOP`). Swagger's
+        operationId is `byop_payment-methods_partial_update` (be-suqo
+        `ExternalBYOPPaymentMethodStatusView`, `BYOP_PAYMENT_METHOD_STATUS_DOCS`).
+        An unknown id is a 404 whatever the body.
+
+        NOTE (write op): not auto-retryable until idempotency ships.
+      parameters:
+        - $ref: '#/components/parameters/PaymentMethodId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateByopPaymentMethodRequest' }
+      responses:
+        '200':
+          description: Payment method updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentMethod' }
+        '400':
+          description: >
+            `is_active` missing or not a boolean; turned on before credentials
+            are saved ("Configure <gateway> before turning it on."), or for a
+            method that can't be BYOP ("<gateway> isn't available with your own
+            payment account."); or turned off when it would leave no method on
+            ("At least one payment method must stay active.").
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldError' }
+              example: { is_active: ["Configure eSewa before turning it on."] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/ByopForbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2459,7 +2506,7 @@ components:
         payment_type_id:
           type: string
           format: uuid
-          description: The id the BYOP credentials and fee routes take.
+          description: The id the BYOP credentials, fee and status routes take.
         payment_type:
           type: string
           description: >
@@ -2470,7 +2517,7 @@ components:
         alias: { type: [string, 'null'] }
         logo: { type: [string, 'null'] }
         order: { type: integer }
-        is_active: { type: boolean, description: false when hidden. }
+        is_active: { type: boolean, description: false when turned off (hidden at checkout). }
         fee:
           type: [string, 'null']
           description: >
@@ -2490,6 +2537,14 @@ components:
           - type: string
           - type: boolean
       example: { product_code: "EPAYTEST", merchant_secret: "8gBm/:&EnhH.1/q" }
+
+    UpdateByopPaymentMethodRequest:
+      type: object
+      required: [is_active]
+      properties:
+        is_active:
+          type: boolean
+          description: true turns the method on at checkout, false turns it off.
 
     UpdateByopFeeRequest:
       type: object

@@ -581,6 +581,13 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ detail: "Credentials saved successfully." });
   }),
 
+  // Status PATCH: body from be-suqo BYOP_PAYMENT_METHOD_STATUS_DOCS (the method's row); not captured yet.
+  http.patch(`${SANDBOX_BASE_URL}/api/v1/byop/payment-methods/:id/`, async ({ request }) => {
+    await capture(request);
+    const body = (await request.clone().json()) as Record<string, unknown>;
+    return HttpResponse.json({ ...mockPaymentMethod, is_active: body.is_active });
+  }),
+
   http.patch(`${SANDBOX_BASE_URL}/api/v1/byop/fees/:id/`, async ({ request }) => {
     await capture(request);
     const body = (await request.clone().json()) as Record<string, unknown>;
