@@ -27,15 +27,15 @@ for await (const s of suqo.subSellers.autoPaging()) {
 const subSellerId = process.env.SUQO_SUB_SELLER_ID;
 if (subSellerId) {
   // Your MDR is managed from your own client, not withAccount().
-  let mdr = await suqo.subSellers.retrieveMdr(subSellerId);
+  const mdr = await suqo.subSellers.retrieveMdr(subSellerId);
   console.log(`\nYour MDR on ${subSellerId}: ${mdr.mdrType ? `${mdr.mdrValue} (${mdr.mdrType})` : "none"}`);
   const mdrType = process.env.SUQO_MDR_TYPE;
   if (mdrType === "clear") {
-    mdr = await suqo.subSellers.updateMdr(subSellerId, { mdrType: null, mdrValue: null });
+    await suqo.subSellers.updateMdr(subSellerId, { mdrType: null, mdrValue: null });
     console.log("MDR cleared.");
   } else if (mdrType === "percent" || mdrType === "fixed") {
-    mdr = await suqo.subSellers.updateMdr(subSellerId, { mdrType, mdrValue: requireEnv("SUQO_MDR_VALUE") });
-    console.log(`MDR set: ${mdr.mdrValue} (${mdr.mdrType})`);
+    const updated = await suqo.subSellers.updateMdr(subSellerId, { mdrType, mdrValue: requireEnv("SUQO_MDR_VALUE") });
+    console.log(`MDR set: ${updated.mdrValue} (${updated.mdrType})`);
   }
 
   // A new client that sends Suqo-Account on every call; `suqo` itself is unchanged.
