@@ -382,6 +382,22 @@ describe("SubscriptionsResource", () => {
     expect([result.daysAdded, result.checkoutUrl]).toEqual([5, null]);
   });
 
+  it("change() still decodes an upgrade without current_plan, new_plan or proration_mode (older API)", async () => {
+    const { current_plan: _c, new_plan: _n, proration_mode: _p, ...older } = wireDowngrade;
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ ...older, checkout_session_id: "cs_1", checkout_url: "https://pay.suqo.ai/cs_1" }),
+    );
+
+    const result = await subscriptions().change("sub_1", { pbpId: "pbp_1" });
+
+    expect([result.currentPlan, result.newPlan, result.prorationMode, result.checkoutUrl]).toEqual([
+      null,
+      null,
+      "prorate_immediately",
+      "https://pay.suqo.ai/cs_1",
+    ]);
+  });
+
   it("changePreview() URL-encodes the id", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wireDowngrade));
 

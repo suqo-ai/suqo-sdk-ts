@@ -84,8 +84,8 @@ interface WireSubscription {
  * its JSON encoder may send as a number, so both are accepted.
  */
 interface WirePlanChangeResult extends WireCheckoutSessionReasonFields {
-  current_plan: WirePlanSwitchPlan;
-  new_plan: WirePlanSwitchPlan;
+  current_plan?: WirePlanSwitchPlan | null;
+  new_plan?: WirePlanSwitchPlan | null;
   type: string;
   basis?: string | null;
   current_daily_rate?: string | number | null;
@@ -96,7 +96,7 @@ interface WirePlanChangeResult extends WireCheckoutSessionReasonFields {
   credit_added?: string | number | null;
   new_expiry_date: string;
   effective_date?: string | null;
-  proration_mode: string;
+  proration_mode?: string | null;
   renewal_amount?: number | null;
   checkout_session_id?: string | null;
   checkout_url?: string | null;
@@ -109,8 +109,10 @@ function decimalOrNull(value: string | number | null | undefined): string | null
 
 function deserializePlanChange(wire: WirePlanChangeResult): PlanChangeQuote {
   return {
-    currentPlan: deserializePlanSwitchPlan(wire.current_plan),
-    newPlan: deserializePlanSwitchPlan(wire.new_plan),
+    // Optional on the wire so a response without them (an API before be-suqo #1725) still decodes:
+    // a throw here would lose the checkout of a change the API has already made.
+    currentPlan: wire.current_plan ? deserializePlanSwitchPlan(wire.current_plan) : null,
+    newPlan: wire.new_plan ? deserializePlanSwitchPlan(wire.new_plan) : null,
     type: wire.type,
     basis: wire.basis ?? null,
     currentDailyRate: decimalOrNull(wire.current_daily_rate),
@@ -121,7 +123,7 @@ function deserializePlanChange(wire: WirePlanChangeResult): PlanChangeQuote {
     creditAdded: decimalOrNull(wire.credit_added),
     newExpiryDate: wire.new_expiry_date,
     effectiveDate: wire.effective_date ?? null,
-    prorationMode: wire.proration_mode,
+    prorationMode: wire.proration_mode ?? "prorate_immediately",
     renewalAmount: wire.renewal_amount ?? null,
     checkoutSessionId: wire.checkout_session_id ?? null,
     checkoutUrl: wire.checkout_url ?? null,

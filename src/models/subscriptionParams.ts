@@ -95,10 +95,10 @@ export type PlanChangeParams = (
  * `remainingDays` and `creditAdded` are `null`, and `renewalAmount` is set instead.
  */
 export interface PlanChangeQuote extends CheckoutSessionReasonFields {
-  /** The plan the subscription is on now. */
-  currentPlan: PlanSwitchPlan;
-  /** The plan it moves onto. */
-  newPlan: PlanSwitchPlan;
+  /** The plan the subscription is on now. `null` only from an API without it (before be-suqo #1725). */
+  currentPlan: PlanSwitchPlan | null;
+  /** The plan it moves onto. `null` only from an API without it (before be-suqo #1725). */
+  newPlan: PlanSwitchPlan | null;
   /**
    * `upgrade`, `downgrade` or `lateral` (both prices cost the same per day: nothing is owed and the
    * expiry stays). Any other string decodes too.
