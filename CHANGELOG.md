@@ -24,7 +24,7 @@ the release PR before merging it if it needs more context than the commit titles
 ### Fixed
 
 * `subscriptions.change()`/`changePreview()` decode a response without `current_plan`, `new_plan` or `proration_mode` ([5cc137d](https://github.com/suqo-ai/suqo-sdk-ts/commit/5cc137d37f61245316747691a8d6be9fedbfeafd))
-* bank account ids are `bnkac_…` strings: `BankAccount.id` is a string and `bankAccounts.retrieve/update/delete/sendOtp(id)` take one (a number is still accepted) (be-suqo [#1725](https://github.com/suqo-ai/suqo-sdk-ts/issues/1725)) ([5cc137d](https://github.com/suqo-ai/suqo-sdk-ts/commit/5cc137d37f61245316747691a8d6be9fedbfeafd))
+* bank account ids are `bnkac_…` strings: `BankAccount.id` is a string and `bankAccounts.retrieve/update/delete/sendOtp(id)` take one (a number is still accepted) (be-suqo #1725) ([5cc137d](https://github.com/suqo-ai/suqo-sdk-ts/commit/5cc137d37f61245316747691a8d6be9fedbfeafd))
 
 ## [2.4.0](https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.3.0...v2.4.0) (2026-12-11)
 
