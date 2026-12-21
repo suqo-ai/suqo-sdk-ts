@@ -284,7 +284,7 @@ interface InvoiceWebhookEventBase {
   /** Decimal string. */
   paid_amount: string;
   status: "open" | "paid" | Loose;
-  /** ISO 8601, or `null` while open. */
+  /** ISO 8601 in UTC (`FeeInvoice.paidAt` is in Nepal time, +05:45), or `null` while open. */
   paid_at: string | null;
   /**
    * The id this delivery was sent with, also in the `X-SUQO-Delivery-Id` header; the same on every
@@ -295,8 +295,8 @@ interface InvoiceWebhookEventBase {
 
 /**
  * A monthly BYOP fee invoice was issued. Sent to the account that owes it, and for an invoice on a
- * sub-seller link also to that link's parent. Typed from be-suqo's source (`emit_invoice_event`);
- * Swagger lists the event name but documents no payload.
+ * sub-seller link also to that link's parent. Swagger lists the event name but documents no
+ * payload; this shape matches be-suqo's sample deliveries.
  */
 export interface InvoiceIssuedEvent extends InvoiceWebhookEventBase {
   event: "invoice.issued";
@@ -310,7 +310,8 @@ export interface InvoicePaidEvent extends InvoiceWebhookEventBase {
 /**
  * A reminder that BYOP fees are due, sent with SUQO's reminder email (two days before the month
  * ends, on the day, and three and seven days after). Sent to the account that owes them only.
- * Typed from be-suqo's source (`emit_fee_reminder`).
+ * Covers SUQO's live-mode invoices only, so it never fires for test-mode invoices on the sandbox.
+ * This shape matches be-suqo's sample deliveries.
  */
 export interface InvoiceReminderEvent {
   event: "invoice.reminder";
