@@ -7,7 +7,7 @@
 
 /** The bank account payouts go to (`openapi.yaml` `BankAccount`). One per seller today. */
 export interface BankAccount {
-  /** The bank account's public id, e.g. `"bnkac_…"`. Was an integer before 3.0.0. */
+  /** The bank account's public id, e.g. `"bnkac_…"`. Was an integer before 2.5.0 (be-suqo #1725). */
   id: string;
   bankName: string;
   accountName: string;

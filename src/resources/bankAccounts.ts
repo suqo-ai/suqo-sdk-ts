@@ -2,6 +2,9 @@ import type { HttpClient } from "../http/HttpClient.js";
 import type { BankAccount, CreateBankAccountParams, UpdateBankAccountParams } from "../models/index.js";
 import { assertPathId } from "../utils/index.js";
 
+/** `BankAccount.id`. `number` is deprecated: kept only so 2.x code still compiles. */
+type BankAccountId = string | number;
+
 /** No trailing slash here; `HttpClient`/`buildUrl` guarantees it. */
 const BANK_ACCOUNTS_PATH = "/api/v1/bank-accounts";
 
@@ -40,10 +43,14 @@ function serializeDetails(params: Partial<CreateBankAccountParams>): Record<stri
   return wire;
 }
 
-/** The id is the `bnkac_…` public id (be-suqo #1725); `""`, `"."` and `".."` would build the wrong URL. */
-function idPath(id: string, method: string, suffix = ""): string {
-  assertPathId(id, method);
-  return `${BANK_ACCOUNTS_PATH}/${encodeURIComponent(id)}${suffix}`;
+/**
+ * The id is the `bnkac_…` public id (be-suqo #1725). A `number` is still accepted so 2.x code compiles,
+ * but the API no longer knows integer ids. `""`, `"."` and `".."` would build the wrong URL.
+ */
+function idPath(id: string | number, method: string, suffix = ""): string {
+  const value = String(id);
+  assertPathId(value, method);
+  return `${BANK_ACCOUNTS_PATH}/${encodeURIComponent(value)}${suffix}`;
 }
 
 /**
@@ -80,7 +87,7 @@ export class BankAccountsResource {
   }
 
   /** One bank account by its `id`. */
-  async retrieve(id: string): Promise<BankAccount> {
+  async retrieve(id: BankAccountId): Promise<BankAccount> {
     const wire = await this.#http.request<WireBankAccount>({
       method: "GET",
       path: idPath(id, "bankAccounts.retrieve"),
@@ -95,7 +102,7 @@ export class BankAccountsResource {
    * `bank_account_has_active_payout`). Rate-limited (`RateLimitError`). Not auto-retryable
    * (SDK-SPEC.md §8, §12).
    */
-  async update(id: string, params: UpdateBankAccountParams): Promise<BankAccount> {
+  async update(id: BankAccountId, params: UpdateBankAccountParams): Promise<BankAccount> {
     const path = idPath(id, "bankAccounts.update");
     const wire = await this.#http.request<WireBankAccount, unknown>({
       method: "PATCH",
@@ -109,7 +116,7 @@ export class BankAccountsResource {
    * Removes the account. A pending payout refuses it (`rawBody.code`
    * `bank_account_has_active_payout`). Not auto-retryable (SDK-SPEC.md §8, §12).
    */
-  async delete(id: string): Promise<void> {
+  async delete(id: BankAccountId): Promise<void> {
     await this.#http.request<undefined>({ method: "DELETE", path: idPath(id, "bankAccounts.delete") });
   }
 
@@ -119,7 +126,7 @@ export class BankAccountsResource {
    * previous code. No verified email: `rawBody.code` `no_verified_email`. Rate-limited
    * (`RateLimitError`). Not auto-retryable (SDK-SPEC.md §8, §12).
    */
-  async sendOtp(id: string): Promise<void> {
+  async sendOtp(id: BankAccountId): Promise<void> {
     await this.#http.request<unknown>({ method: "POST", path: idPath(id, "bankAccounts.sendOtp", "/send-otp") });
   }
 }

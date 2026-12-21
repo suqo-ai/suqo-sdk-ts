@@ -125,6 +125,12 @@ describe("BankAccountsResource", () => {
     expect(lastCall().url).toBe(`${BASE}bnkac_7f3a2c/`);
   });
 
+  it("still accepts a 2.x number id, sent as given (deprecated)", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wireAccount));
+    await bankAccounts().retrieve(42);
+    expect(lastCall().url).toBe(`${BASE}42/`);
+  });
+
   it("update() PATCHes the code as a string (sent as given) plus only the given details", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wireAccount));
     await bankAccounts().update("bnkac_7f3a2c", { code: "012345", branch: "Lalitpur" });
