@@ -403,7 +403,7 @@ export class SubscriptionsResource {
   /**
    * Sets a subscription's next billing date. Collection-level action — the subscription id
    * travels in the body, not the path, mirroring the wire (SDK Naming Map v1.1 §04). Refused with
-   * a 422 (`ValidationError`) while a plan change is scheduled (`scheduledChange`); cancel it first with
+   * a 422 while a plan change is scheduled (`scheduledChange`); cancel it first with
    * {@link cancelScheduledChange}.
    *
    * Not auto-retryable — writes never retry until idempotency ships (SDK-SPEC.md §8, §12).
@@ -441,8 +441,8 @@ export class SubscriptionsResource {
    * `prorationMode: "next_billing_date"` it shows what the booked switch would renew at
    * (`renewalAmount`). Field errors and refusals (same price, expired or expiring within 30
    * minutes, unpaid, cancelled or set to cancel, target unavailable, a plan-change payment already
-   * pending, or a change already scheduled) both answer 422, surfaced as a `ValidationError` with
-   * `status` 422 (field errors in `fieldErrors`); an unknown `pbpId` is a `NotFoundError`.
+   * pending, or a change already scheduled) both answer 422, surfaced as a `ServerError` with
+   * `status` 422 (read the field errors from `rawBody`); an unknown `pbpId` is a `NotFoundError`.
    * Not auto-retried (POST), though it changes nothing.
    */
   async changePreview(id: string, params: PlanChangeParams): Promise<PlanChangeQuote> {
@@ -478,7 +478,7 @@ export class SubscriptionsResource {
    * Cancels a plan change booked with `prorationMode: "next_billing_date"`. The subscription stays
    * on its current plan and renews at its price; open renewal checkouts are expired. No plan
    * change scheduled (or not your subscription): `NotFoundError`. Once a renewal was paid at the
-   * new price (`scheduledChange.locked`), it answers 422, surfaced as a `ValidationError` with
+   * new price (`scheduledChange.locked`), it answers 422, surfaced as a `ServerError` with
    * `status` 422.
    *
    * Not auto-retryable — writes never retry until idempotency ships (SDK-SPEC.md §8, §12).

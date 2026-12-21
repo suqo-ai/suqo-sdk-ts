@@ -171,15 +171,6 @@ describe("mapHttpError", () => {
     expect(err.retryAfter).toBe(5000);
   });
 
-  it("maps a 422 like a 400: detail to message, field-keyed body to fieldErrors", () => {
-    const refused = mapHttpError({ status: 422, body: { detail: "Plan change is locked." } });
-    expect(refused).toBeInstanceOf(ValidationError);
-    expect([refused.status, refused.message]).toEqual([422, "Plan change is locked."]);
-    const field = mapHttpError({ status: 422, body: { amount: ["Too low."] } }) as ValidationError;
-    expect(field).toBeInstanceOf(ValidationError);
-    expect(field.fieldErrors).toEqual({ amount: ["Too low."] });
-  });
-
   it.each([500, 502, 503, 504])("maps %i to ServerError", (status) => {
     expect(mapHttpError({ status })).toBeInstanceOf(ServerError);
   });

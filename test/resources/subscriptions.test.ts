@@ -7,7 +7,7 @@ import {
   deserializeSubscriptionPage,
   SubscriptionsResource,
 } from "../../src/resources/subscriptions.js";
-import { NotFoundError, SuqoConfigError, ValidationError } from "../../src/errors/SuqoError.js";
+import { NotFoundError, ServerError, SuqoConfigError, ValidationError } from "../../src/errors/SuqoError.js";
 import type { PlanChangeParams } from "../../src/index.js";
 
 function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
@@ -415,28 +415,14 @@ describe("SubscriptionsResource", () => {
     expect([err instanceof SuqoConfigError, vi.mocked(fetch).mock.calls.length]).toEqual([true, 0]);
   });
 
-  it("change() surfaces a 422 (plan can't change) as a ValidationError with status 422", async () => {
+  it("change() surfaces a 422 (plan can't change) as a ServerError with status 422", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse({ detail: "Resume the subscription before changing its plan." }, { status: 422 }),
     );
 
     const err = await subscriptions().change("sub_1", { pbpId: "pbp_1" }).catch((e: unknown) => e);
 
-    expect(err).toBeInstanceOf(ValidationError);
-    expect((err as ValidationError).status).toBe(422);
-    expect((err as ValidationError).message).toBe("Resume the subscription before changing its plan.");
-  });
-
-  it("changePreview() surfaces a field-keyed 422 as a ValidationError with fieldErrors", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ amount: ["Ensure this value is greater than or equal to 50."] }, { status: 422 }));
-
-    const err = await subscriptions()
-      .changePreview("sub_1", { name: "Pro", amount: "10", intervalType: "month", intervalCount: 1 })
-      .catch((e: unknown) => e);
-
-    expect(err).toBeInstanceOf(ValidationError);
-    expect((err as ValidationError).fieldErrors).toEqual({ amount: ["Ensure this value is greater than or equal to 50."] });
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect([err instanceof ServerError, (err as ServerError).status]).toEqual([true, 422]);
   });
 
   it("changePreview() surfaces an unknown pbpId as NotFoundError", async () => {

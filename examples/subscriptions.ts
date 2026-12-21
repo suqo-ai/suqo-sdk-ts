@@ -87,7 +87,7 @@ export async function resumeSubscription(subscriptionId: string): Promise<void> 
  * Previews moving a subscription onto another price, then, only when `mode` asks for it, makes the
  * change: `apply` now, or `schedule` for the next billing date. A plan that can't change (same
  * price, unpaid, cancelled, a change already booked, …) answers 422, which surfaces as a
- * `ValidationError` with `status` 422.
+ * `ServerError` with `status` 422.
  */
 export async function changePlan(subscriptionId: string, pbpId: string, mode: string | undefined): Promise<void> {
   const prorationMode = mode === "schedule" ? "next_billing_date" : "prorate_immediately";

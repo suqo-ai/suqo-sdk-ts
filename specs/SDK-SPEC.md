@@ -298,9 +298,9 @@ never the status alone:
   answers the field-keyed `{ "code": "msg" }`, which is `fieldErrors.code`.
 - Bare list (400 on endpoints with no body to key on — cancel, resume, renew —
   and the duplicate-subscription error): `["msg", …]`.
-- `422` (the plan-change calls and `updateBillingCycle`): `{ "detail": "msg" }` or a
-  field-keyed body, exactly like a 400. Mapped to `ValidationError` (`status` 422) since
-  3.0.0; it was a `ServerError` before. Not retried.
+- `422` (plan change only — `changePreview`/`change` when the plan can't change):
+  `{ "detail": "msg" }`. No dedicated class yet: it lands on the default branch,
+  a `ServerError` with `status` 422 (same as the PHP SDK). Not retried — both are POSTs.
 - KYC 403: `{ "status_code": "KYC_INCOMPLETE" | "KYC_VERIFICATION_PENDING", "message": "…" }`, no `detail`.
 - Any other 403: `{ "detail": "msg" }` alone.
 - Not JSON at all (a proxy/WAF page, e.g. Cloudflare `error code: 1010`): not
@@ -316,7 +316,7 @@ Normalized hierarchy (same names, idiomatic casing per language):
 | `AuthenticationError` | `401` (`detail: "Invalid or inactive API key."`)  |                                                    |
 | `KycRequiredError`    | `403` whose body carries `status_code`            | exposes `kycStatus` (the KYC status)               |
 | `PermissionDeniedError` | `403` any other body (`detail` alone)           | not `PermissionError` — a Python builtin (Naming Map R2) |
-| `ValidationError`     | `400`, `422`                                      | exposes `fieldErrors: Record<string,string[]>`     |
+| `ValidationError`     | `400`                                             | exposes `fieldErrors: Record<string,string[]>`     |
 | `NotFoundError`       | `404`                                             |                                                    |
 | `RateLimitError`      | `429`                                             | live on `checkoutSessions.create`, the BYOP writes, the `subSellers` writes and `webhooks.testDelivery` (§10); exposes `retryAfter` |
 | `ServerError`         | `5xx`                                             |                                                    |
@@ -331,11 +331,12 @@ the wire shape.
 
 **Plan changes answer 422 for field errors too.** Since be-suqo #1725,
 `subscriptions.changePreview`/`change` raise invalid fields (e.g. `amount`
-under 50, an inline field with `pbpId`) as a field-keyed 422, not a 400, and
-the refusals ("same plan", "a plan change is already scheduled") as a
-`detail` 422. `cancelScheduledChange` (locked) and `updateBillingCycle` (a
-change is scheduled) answer 422 the same way. All of them map to
-`ValidationError` with `status` 422, so `fieldErrors` works as for a 400.
+under 50, an inline field with `pbpId`) as a field-keyed 422, not a 400, so
+they arrive as `ServerError` with `status` 422 and the field errors in
+`rawBody`, like the refusals ("same plan", "a plan change is already
+scheduled"). `cancelScheduledChange` (locked) and `updateBillingCycle`
+(a change is scheduled) answer 422 the same way. Whether 422 should map to
+`ValidationError` is an open decision (sync PR).
 
 `SuqoConfigError` is deliberately distinct from the HTTP errors: it signals a
 programmer/config mistake caught before any request is attempted — whether that's

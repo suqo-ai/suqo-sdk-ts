@@ -84,7 +84,7 @@ await suqo.subscriptions.updateBillingCycle({
 });
 ```
 
-This is a collection-level call — the subscription id travels in the request body, not the URL path, mirroring how the API itself models this action. While a plan change is booked for the next billing date it answers 422 (`ValidationError`, `status` 422): [cancel the booked change](#booking-a-change-for-the-next-billing-date) first.
+This is a collection-level call — the subscription id travels in the request body, not the URL path, mirroring how the API itself models this action. While a plan change is booked for the next billing date it answers 422 (`ServerError`, `status` 422): [cancel the booked change](#booking-a-change-for-the-next-billing-date) first.
 
 ## Resuming
 
@@ -117,8 +117,8 @@ Both calls return a `PlanChangeQuote`: `currentPlan` and `newPlan` (`pbpId`, `na
 - A downgrade, or a switch that costs nothing (`lateral`, or an upgrade under half a rupee), applies at once. When the unused value is at least the new price, the buyer gets one new period and the rest goes to `creditBalance`.
 - An upgrade is charged at least NPR 50; the surplus over the real difference is kept as renewal credit once the payment settles.
 - If the subscription is cancelled, expires or changes plan before the upgrade is paid, the link stops accepting payment, or a payment already taken leaves the plan as it is.
-- A plan that can't change (same price, expired or expiring within 30 minutes, unpaid, cancelled or set to cancel, target unavailable, a plan-change payment already pending, or a change already booked) answers **422**. The SDK surfaces that as a `ValidationError` whose `status` is `422`; the reason is in `message`.
-- An invalid field (`amount` under 50, an inline field with `pbpId`, an out-of-range interval) also answers **422** since the API's December 2026 release, keyed on the field. It is still a `ValidationError`, with the field in `fieldErrors` (for example `{ amount: ["…"] }`).
+- A plan that can't change (same price, expired or expiring within 30 minutes, unpaid, cancelled or set to cancel, target unavailable, a plan-change payment already pending, or a change already booked) answers **422**. The SDK surfaces that as a `ServerError` whose `status` is `422`; the reason is in `message`.
+- An invalid field (`amount` under 50, an inline field with `pbpId`, an out-of-range interval) also answers **422** since the API's December 2026 release, keyed on the field: read it from `err.rawBody` (for example `{ amount: ["…"] }`). It used to be a `ValidationError`.
 - A `pbpId` that isn't one of your active prices throws `NotFoundError`.
 
 ### Booking a change for the next billing date
@@ -139,7 +139,7 @@ subscription.scheduledChange; // { pbpId, custom, effectiveDate, locked, created
 await suqo.subscriptions.cancelScheduledChange(subscriptionId); // stays on the current plan
 ```
 
-In this mode nothing is worked out now, so `basis`, the daily rates, `remainingDays` and `creditAdded` are `null`. Only one change can be booked at a time. `cancelScheduledChange()` withdraws it and expires any open renewal checkout; once a renewal was paid at the new price (`scheduledChange.locked`) it answers 422 (`ValidationError`). No booked change throws `NotFoundError`. You get `subscription.plan_changed` when the plan switches and `subscription.scheduled_change_cancelled` when a booking is dropped — see [webhooks](webhooks.md#event-payloads).
+In this mode nothing is worked out now, so `basis`, the daily rates, `remainingDays` and `creditAdded` are `null`. Only one change can be booked at a time. `cancelScheduledChange()` withdraws it and expires any open renewal checkout; once a renewal was paid at the new price (`scheduledChange.locked`) it answers 422 (`ServerError`). No booked change throws `NotFoundError`. You get `subscription.plan_changed` when the plan switches and `subscription.scheduled_change_cancelled` when a booking is dropped — see [webhooks](webhooks.md#event-payloads).
 
 ## Renewing
 
