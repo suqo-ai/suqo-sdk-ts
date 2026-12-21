@@ -153,7 +153,10 @@ export function mapHttpError(input: HttpErrorInput): SuqoError {
       }
       return new PermissionDeniedError(messageFrom(body, fallback("You do not have permission to perform this action.")), base);
     }
-    case 400: {
+    // The plan-change calls and `updateBillingCycle` answer the caller's own mistakes with 422,
+    // in the same shapes as a 400 (field-keyed or `detail`), so they get the same class.
+    case 400:
+    case 422: {
       if (isDetailShaped(body)) {
         return new ValidationError(body.detail, base);
       }
