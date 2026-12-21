@@ -93,7 +93,7 @@ export async function changePlan(subscriptionId: string, pbpId: string, mode: st
   const prorationMode = mode === "schedule" ? "next_billing_date" : "prorate_immediately";
   const quote = await suqo.subscriptions.changePreview(subscriptionId, { pbpId, prorationMode });
   console.log(
-    `${quote.type}: ${quote.currentPlan.name ?? "custom"} → ${quote.newPlan.name ?? "custom"}, ` +
+    `${quote.type}: ${quote.currentPlan?.name ?? "custom"} → ${quote.newPlan?.name ?? "custom"}, ` +
       `${quote.amountDue} NPR due, ${quote.daysAdded} day(s) added, new expiry ${quote.newExpiryDate}` +
       (quote.renewalAmount !== null ? `, renews at ${quote.renewalAmount} NPR` : ""),
   );
