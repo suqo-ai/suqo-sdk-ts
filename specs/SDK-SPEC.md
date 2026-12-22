@@ -31,6 +31,7 @@ The SDK wraps exactly the documented API surface:
 | BYOP             | `listPaymentMethods`, `updatePaymentMethod`, `replaceCredentials`, `updateProcessingFee`                         | Specified       |
 | Sub-sellers      | `list`, `autoPaging`, `register`, `requestConsent`, `verifyConsent`, `resubmitKyc`, `retrieveMdr`, `updateMdr`; `client.withAccount(id)` | Specified       |
 | Fee invoices     | `list`, `autoPaging`                                                                                | Specified       |
+| Fee dues         | `list`, `autoPaging`                                                                                | Specified       |
 | Notification settings | `retrieve`, `update` (on a `withAccount()` client only)                                      | Specified       |
 
 The SDK is **server-side only**. The API key is full-access and scoped to a
@@ -223,6 +224,9 @@ client.subSellers.updateMdr(subSellerId, { mdrType?, mdrValue? })
 client.feeInvoices.list({ page?, pageSize? }) / .autoPaging()
                  -> paginated FeeInvoice list (yours and SUQO's on your sub-seller links;
                     refused with Suqo-Account)
+client.feeDues.list({ page?, pageSize?, status?, dateFrom?, dateTo? }) / .autoPaging()
+                 -> paginated FeeDue list (your live BYOP payments' fees) + totals { platform, parent,
+                    gatewayFees }; with withAccount(), only that sub-seller's payments through you
 client.withAccount(id).notificationSettings.retrieve()
                  -> NotificationSettings { buyerEmailNotificationsEnabled, buyerSmsNotificationsEnabled }
 client.withAccount(id).notificationSettings.update(params)
@@ -280,7 +284,8 @@ Page-number pagination. Query params `page` (default 1) and `page_size`
 The Subscriptions list extends the envelope with `total_subscriptions`,
 `active_subscriptions`, `due_subscriptions`, `inactive_subscriptions`. The SDK
 surfaces those extra counts on the returned list object without breaking the
-common envelope shape.
+common envelope shape. The fee dues list adds `totals` the same way, covering every
+fee rather than the page or the filters.
 
 The SDK SHOULD provide an **auto-iterator** that walks pages by following `next`
 until it is null, so callers can stream all rows without manual page math. Manual

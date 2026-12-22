@@ -272,7 +272,7 @@ export interface SubscriptionScheduledChangeCancelledEvent {
 interface InvoiceWebhookEventBase {
   /** The invoice number (`SQ-FI-…`), the `number` that `feeInvoices.list()` returns. */
   invoice_id: string;
-  /** `"suqo"`, or the parent's `usr_…` id for a parent's MDR. */
+  /** `"suqo"`, or the parent's `usr_…` id for a parent's invoice (platform fee plus its MDR). */
   issuer: string;
   /** The account that owes it (`usr_…`). */
   account_id: string;
@@ -294,8 +294,9 @@ interface InvoiceWebhookEventBase {
 }
 
 /**
- * A monthly BYOP fee invoice was issued. Sent to the account that owes it, and for an invoice on a
- * sub-seller link also to that link's parent. Swagger lists the event name but documents no
+ * A monthly BYOP fee invoice was issued. Sent to the account that owes it, and for a sub-seller's
+ * invoice on a parent's link also to that parent. SUQO's invoice for fees a parent collects is owed
+ * by the parent and sent to it only. Swagger lists the event name but documents no
  * payload; this shape matches be-suqo's sample deliveries.
  */
 export interface InvoiceIssuedEvent extends InvoiceWebhookEventBase {

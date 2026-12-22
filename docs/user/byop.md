@@ -64,6 +64,10 @@ await suqo.byop.updateProcessingFee(esewa.paymentTypeId, { processingFee: null }
 
 The fee is a string, never a number, so there's no float rounding. It comes back as stored, with two decimals (`'1.5'` → `'1.50'`); over 100 is a `ValidationError` on `processing_fee`. Khalti and NPS report their own fee on each payment, so setting one for them is a `ValidationError`.
 
+## See what you owe
+
+SUQO's fee on each BYOP payment, and whether you pay SUQO or a parent, is in [`feeDues.list()`](fee-dues.md).
+
 ## Retries and rate limits
 
 `updatePaymentMethod`, `replaceCredentials` and `updateProcessingFee` are writes, so the SDK never retries them. All three share one rate limit (10 a minute per account by default): past the limit they throw `RateLimitError` — wait `err.retryAfter` milliseconds and retry yourself. See [rate-limiting.md](rate-limiting.md).
