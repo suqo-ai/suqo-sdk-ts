@@ -388,6 +388,33 @@ export const handlers: HttpHandler[] = [
     });
   }),
 
+  // ExternalFeeDuesResponseSerializer: the page with totals on top.
+  http.get(`${SANDBOX_BASE_URL}/api/v1/fees/dues/`, async ({ request }) => {
+    await capture(request);
+    return HttpResponse.json({
+      totals: {
+        platform: { due_now: "0.000", invoiced: "0.000", accruing: "15.000", total: "15.000" },
+        parent: { invoiced: "0.000", accruing: "0.000", total: "0.000" },
+        gateway_fees: "20.000",
+      },
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          transaction_id: "9f1c2a34-0000-4000-8000-000000000001",
+          date: "2026-12-20T10:00:00+05:45",
+          amount: "1000.000",
+          gateway_fee: "20.000",
+          net_amount: "965.000",
+          total_fee: "15.000",
+          status: "accruing",
+          parent: null,
+        },
+      ],
+    });
+  }),
+
   // ExternalFeeInvoiceSerializer, paginated by BasePagination.
   http.get(`${SANDBOX_BASE_URL}/api/v1/fee-invoices/`, async ({ request }) => {
     await capture(request);

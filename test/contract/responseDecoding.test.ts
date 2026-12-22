@@ -177,6 +177,12 @@ describe("contract: response decoding", () => {
     });
   });
 
+  it("feeDues.list() decodes the page and its totals in camelCase", async () => {
+    const page = await client().feeDues.list();
+    expect(page.totals.platform).toEqual({ dueNow: "0.000", invoiced: "0.000", accruing: "15.000", total: "15.000" });
+    expect(page.results[0]).toMatchObject({ totalFee: "15.000", netAmount: "965.000", status: "accruing", parent: null });
+  });
+
   it("customers.list() decodes into camelCase Customer objects, id kept as a string (bug #42)", async () => {
     const page = await client().customers.list();
     const customer = page.results[0];

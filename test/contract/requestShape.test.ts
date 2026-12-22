@@ -214,6 +214,8 @@ describe("contract: outgoing request shape", () => {
       ["subSellers.requestConsent(email)", (c: SuqoClient) => c.subSellers.requestConsent("shop@example.com"), "POST", "/api/v1/sub-sellers/registration/"],
       ["subSellers.verifyConsent(id, { code })", (c: SuqoClient) => c.subSellers.verifyConsent("con_Contract01AbCdEf", { code: "123456" }), "POST", "/api/v1/sub-sellers/consent/con_Contract01AbCdEf/verify/"],
       ["subSellers.resubmitKyc(id, params)", (c: SuqoClient) => c.subSellers.resubmitKyc("usr_Contract01AbCdEf", { businessAddress: "Lalitpur" }), "PATCH", "/api/v1/sub-sellers/usr_Contract01AbCdEf/kyc/"],
+      ["feeDues.list(filters)", (c: SuqoClient) => c.feeDues.list({ status: "invoiced", dateFrom: "2026-12-01" }), "GET", "/api/v1/fees/dues/?status=invoiced&date_from=2026-12-01"],
+      ["withAccount().feeDues.list()", (c: SuqoClient) => c.withAccount("usr_Contract01AbCdEf").feeDues.list(), "GET", "/api/v1/fees/dues/"],
       ["withAccount().notificationSettings.retrieve()", (c: SuqoClient) => c.withAccount("usr_Contract01AbCdEf").notificationSettings.retrieve(), "GET", "/api/v1/configurations/notifications/"],
       ["withAccount().notificationSettings.update()", (c: SuqoClient) => c.withAccount("usr_Contract01AbCdEf").notificationSettings.update({ buyerSmsNotificationsEnabled: false }), "PATCH", "/api/v1/configurations/notifications/"],
     ] as const)("%s", async (_name, call, method, path) => {

@@ -77,7 +77,11 @@ tags:
       themselves.
   - name: FeeInvoices
     description: >
-      The monthly BYOP fee invoices on your sub-seller links — yours for your MDR, and SUQO's.
+      The monthly BYOP fee invoices on your sub-seller links — yours, for SUQO's platform fee plus
+      your MDR, and SUQO's.
+  - name: FeeDues
+    description: >
+      The fee on each of your live BYOP payments, what you owe, and whether you pay SUQO or a parent.
   - name: NotificationSettings
     description: >
       Your buyer email/SMS override for the sub-seller selected by `Suqo-Account`.
@@ -1565,10 +1569,14 @@ paths:
       tags: [FeeInvoices]
       summary: List fee invoices
       description: >
-        Fee invoices you issued for your MDR, plus SUQO's on your sub-seller
-        links, newest period first. Paginated. Refused with the
+        Fee invoices you issued (SUQO's platform fee plus your MDR), plus SUQO's
+        on your sub-seller links, newest period first. Paginated. Refused with the
         `Suqo-Account` header; needs your own KYC verified. be-suqo
         ExternalFeeInvoiceListView (#1725), no Swagger docs of its own.
+
+        NOTE: be-suqo #1761 moved this route to `/api/v1/fees/invoices/`, same
+        contract, and removed this path (404). The SDK still calls this one,
+        pending a human decision (breaking change, specs/versioning.md).
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
@@ -1580,6 +1588,52 @@ paths:
               schema: { $ref: '#/components/schemas/FeeInvoiceListEnvelope' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/SubSellerForbidden' }
+
+  /api/v1/fees/dues/:
+    get:
+      operationId: listFeeDues
+      tags: [FeeDues]
+      summary: List fee dues
+      description: >
+        Your live BYOP payment fees, newest first, with what you owe and to
+        whom. No parent on the payment: `total_fee` is the platform fee, paid to
+        SUQO, and `parent` is null. Through a parent: `total_fee` is the
+        platform fee plus the parent's fee, paid to the parent, and `parent`
+        shows the split. `totals` cover all your fees, not the page or the
+        filters. Paginated. With `Suqo-Account`, only that sub-seller's payments
+        made through your link. Needs KYC verified. be-suqo ExternalFeeDuesView
+        (#1752).
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: status
+          in: query
+          description: >
+            Matches the status of SUQO's own fee (be-suqo SellerFeeFilter). For a
+            payment made through a parent this can differ from the row's
+            `status`, which follows the parent's invoice.
+          schema: { type: string, enum: [due, accruing, invoiced, paid] }
+        - name: date_from
+          in: query
+          description: Payments made on or after this day (Asia/Kathmandu).
+          schema: { type: string, format: date }
+        - name: date_to
+          in: query
+          description: Payments made on or before this day (Asia/Kathmandu).
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: A page of fees, with totals.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeDueListEnvelope' }
+        '400':
+          description: A refused filter value, keyed on the filter. Not in Swagger.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /api/v1/configurations/notifications/:
     parameters:
@@ -1593,6 +1647,11 @@ paths:
         `Suqo-Account`; both on until turned off. Governs only your own sales
         of that business. Without the header: 400. Swagger operationId
         `configurations_notifications_read`.
+
+        NOTE: be-suqo #1761 removed `buyer_sms_notifications_enabled` from this
+        route: GET and PATCH no longer return it, and a PATCH that sends it is
+        accepted but changes nothing. The schemas keep it pending a human
+        decision (breaking change, specs/versioning.md).
       responses:
         '200':
           description: The current switches.
@@ -2172,7 +2231,8 @@ components:
       description: >
         A partner-priced item. `amount` must already include any discount — the
         docs state there is no separate discount field (Swagger lists an
-        optional `discount_amount`; not exposed by the SDK pending
+        optional `discount_amount`, which can't be negative and must leave at
+        least NPR 50 after it comes off `amount`; not exposed by the SDK pending
         confirmation).
       properties:
         name: { type: string }
@@ -2724,7 +2784,7 @@ components:
       properties:
         number: { type: string, example: SQ-FI-000123 }
         issuer: { type: string, description: "The issuing parent's `usr_…`, or `suqo`." }
-        payer: { type: string, description: "The sub-seller that owes it, `usr_…`." }
+        payer: { type: string, description: "The account that owes it, `usr_…`: the sub-seller, or the parent for SUQO's invoice on fees the parent collects." }
         period: { type: string, format: date, description: First day of the month the fees were frozen in (Nepal time). }
         mode: { type: string, enum: [test, live] }
         amount: { type: string, format: decimal, description: "3 places." }
@@ -2741,6 +2801,76 @@ components:
         results:
           type: array
           items: { $ref: '#/components/schemas/FeeInvoice' }
+
+    FeeDue:
+      type: object
+      description: be-suqo ExternalFeeDueSerializer. Amounts have 3 places.
+      required: [transaction_id, date, amount, gateway_fee, net_amount, total_fee, status, parent]
+      properties:
+        transaction_id: { type: string }
+        date: { type: string, format: date-time, description: When the payment was made. }
+        amount: { type: string, format: decimal }
+        gateway_fee: { type: string, format: decimal }
+        net_amount: { type: string, format: decimal }
+        total_fee: { type: string, format: decimal, description: "The platform fee, plus the parent's fee when `parent` is set." }
+        status:
+          type: string
+          enum: [due, accruing, invoiced, paid]
+          description: >
+            `accruing` waits for the monthly invoice. Follows the parent's
+            invoice when `parent` is set. Untyped in Swagger (SerializerMethodField);
+            values from be-suqo FeeStatus.
+        parent:
+          oneOf:
+            - { $ref: '#/components/schemas/FeeDueParent' }
+            - { type: 'null' }
+
+    FeeDueParent:
+      type: object
+      required: [id, platform_fee, parent_fee]
+      properties:
+        id: { type: string, description: "The parent's `usr_…`." }
+        platform_fee: { type: string, format: decimal }
+        parent_fee: { type: string, format: decimal }
+
+    FeeDuesPlatformTotals:
+      type: object
+      description: Unpaid fees owed to SUQO.
+      required: [due_now, invoiced, accruing, total]
+      properties:
+        due_now: { type: string, format: decimal }
+        invoiced: { type: string, format: decimal }
+        accruing: { type: string, format: decimal }
+        total: { type: string, format: decimal }
+
+    FeeDuesParentTotals:
+      type: object
+      description: Unpaid fees owed to a parent, platform fee included.
+      required: [invoiced, accruing, total]
+      properties:
+        invoiced: { type: string, format: decimal }
+        accruing: { type: string, format: decimal }
+        total: { type: string, format: decimal }
+
+    FeeDuesTotals:
+      type: object
+      required: [platform, parent, gateway_fees]
+      properties:
+        platform: { $ref: '#/components/schemas/FeeDuesPlatformTotals' }
+        parent: { $ref: '#/components/schemas/FeeDuesParentTotals' }
+        gateway_fees: { type: string, format: decimal, description: "On every payment, paid ones included." }
+
+    FeeDueListEnvelope:
+      type: object
+      required: [totals, count, next, previous, results]
+      properties:
+        totals: { $ref: '#/components/schemas/FeeDuesTotals' }
+        count: { type: integer }
+        next: { type: [string, 'null'] }
+        previous: { type: [string, 'null'] }
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/FeeDue' }
 
     DetailError:
       type: object

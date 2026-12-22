@@ -40,6 +40,13 @@ import type {
   SubSellerMdr,
   UpdateSubSellerMdrParams,
   FeeInvoice,
+  FeeDue,
+  FeeDueParent,
+  FeeDuesPlatformTotals,
+  FeeDuesParentTotals,
+  FeeDuesTotals,
+  FeeDuePage,
+  ListFeeDuesParams,
   SubscriptionPlanChangedEvent,
   SubscriptionScheduledChangeCancelledEvent,
   InvoiceIssuedEvent,
@@ -84,6 +91,7 @@ describe("public export surface", () => {
     expect(suqo.payouts).toBeDefined();
     expect(suqo.bankAccounts).toBeDefined();
     expect(suqo.byop).toBeDefined();
+    expect(suqo.feeDues).toBeDefined();
   });
 
   it("exports every payout, bank-account and BYOP model type from the package root", () => {
@@ -145,6 +153,12 @@ describe("public export surface", () => {
       InvoiceReminderEvent?,
     ] = [];
     expect([mdr.mdrType, shapes]).toEqual([null, []]);
+  });
+
+  it("exports every fee-dues type from the package root", () => {
+    const params: ListFeeDuesParams = { status: "due", dateFrom: "2026-12-01" };
+    const shapes: [FeeDue?, FeeDueParent?, FeeDuesPlatformTotals?, FeeDuesParentTotals?, FeeDuesTotals?, FeeDuePage?] = [];
+    expect([params.status, shapes]).toEqual(["due", []]);
   });
 
   it("exports the pagination runtime helpers", () => {

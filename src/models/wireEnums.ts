@@ -40,6 +40,9 @@ export type ProrationMode = "prorate_immediately" | "next_billing_date" | Loose;
 /** Whether a fee type is a percentage or a fixed NPR amount. */
 export type FeeType = "percent" | "fixed" | Loose;
 
+/** Where a BYOP fee stands: payable now, waiting for the monthly invoice, on an open invoice, or paid. */
+export type FeeStatus = "due" | "accruing" | "invoiced" | "paid" | Loose;
+
 /** A gateway environment: `test` (gateway UAT) or `live`. */
 export type GatewayMode = "test" | "live" | Loose;
 

@@ -56,6 +56,15 @@ export type {
 } from "./Webhook.js";
 export type { Payout } from "./Payout.js";
 export type { FeeInvoice } from "./FeeInvoice.js";
+export type {
+  FeeDue,
+  FeeDueParent,
+  FeeDuesPlatformTotals,
+  FeeDuesParentTotals,
+  FeeDuesTotals,
+  FeeDuePage,
+  ListFeeDuesParams,
+} from "./FeeDue.js";
 export type { BankAccount, CreateBankAccountParams, UpdateBankAccountParams } from "./BankAccount.js";
 export type { PaymentMethod, ByopCredentials, UpdateByopFeeParams, ByopFee, UpdateByopPaymentMethodParams } from "./Byop.js";
 export type {

@@ -20,3 +20,4 @@ export { ByopResource } from "./byop.js";
 export { SubSellersResource } from "./subSellers.js";
 export { NotificationSettingsResource } from "./notificationSettings.js";
 export { FeeInvoicesResource } from "./feeInvoices.js";
+export { FeeDuesResource } from "./feeDues.js";
