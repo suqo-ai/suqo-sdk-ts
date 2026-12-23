@@ -85,7 +85,7 @@ export class SuqoClient {
   readonly subSellers: SubSellersResource;
   /** Your buyer email/SMS override for the sub-seller a {@link SuqoClient.withAccount} client acts for. */
   readonly notificationSettings: NotificationSettingsResource;
-  /** The monthly BYOP fee invoices on your sub-seller links: the ones you issued (platform fee plus your MDR), and SUQO's (SDK-SPEC.md §5, §6). */
+  /** The monthly BYOP fee invoices on your sub-seller links: the ones you issued (platform fee plus your MDR), and SUQO's. Open a checkout for a sub-seller to pay yours (SDK-SPEC.md §5, §6). */
   readonly feeInvoices: FeeInvoicesResource;
   /** The fee on each of your live BYOP payments, what you still owe, and whether you pay SUQO or a parent (SDK-SPEC.md §5, §6). */
   readonly feeDues: FeeDuesResource;

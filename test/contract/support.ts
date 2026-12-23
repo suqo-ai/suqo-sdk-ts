@@ -433,9 +433,23 @@ export const handlers: HttpHandler[] = [
           paid_amount: "0.000",
           paid_at: null,
           status: "open",
+          pay_url: null,
         },
       ],
     });
+  }),
+
+  // ExternalFeeInvoiceCheckoutSerializer; built from be-suqo's code, not captured yet.
+  http.post(`${SANDBOX_BASE_URL}/api/v1/fees/invoices/:number/checkout-session/`, async ({ request }) => {
+    await capture(request);
+    return HttpResponse.json(
+      {
+        public_id: "cks_contract01",
+        expires_at: "2026-12-23T17:41:00+05:45",
+        checkout_url: "https://sandbox.suqo.ai/checkout/cks_contract01",
+      },
+      { status: 201 },
+    );
   }),
 
   http.get(`${SANDBOX_BASE_URL}/api/v1/customers/`, async ({ request }) => {

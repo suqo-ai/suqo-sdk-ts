@@ -1589,6 +1589,73 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/SubSellerForbidden' }
 
+  /api/v1/fees/invoices/{number}/checkout-session/:
+    post:
+      operationId: createFeeInvoiceCheckoutSession
+      tags: [FeeInvoices]
+      summary: Open a checkout session for a fee invoice
+      description: >
+        Opens the checkout session in which a sub-seller pays one of the invoices
+        you issued, in full, on your own payment accounts. The sub-seller is
+        already set as the customer. Redirect it to `checkout_url` right away:
+        the session lasts 10 minutes. To send a link instead, use the invoice's
+        `pay_url`, which works until the invoice is paid. Calling again returns
+        the same session while it is open and unpaid. `return_url` is where the
+        sub-seller lands after paying, unless it opens the same session itself
+        from the email or its dashboard before paying: the last one to open it
+        decides. The `invoice.paid` webhook says when the invoice is paid.
+        Shares the checkout session rate limit. Refused with `Suqo-Account`;
+        needs your own KYC verified. be-suqo ExternalFeeInvoiceCheckoutView
+        (#1778).
+
+        NOTE (write op): not auto-retryable until idempotency ships.
+      parameters:
+        - name: number
+          in: path
+          required: true
+          schema: { type: string, example: SQ-FI-000123 }
+          description: The invoice's `number`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateFeeInvoiceCheckoutSessionRequest' }
+      responses:
+        '201':
+          description: Checkout session opened, or the open unpaid one returned.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeInvoiceCheckoutSession' }
+        '400':
+          description: >
+            `return_url` holds a list of messages when it was rejected. Otherwise
+            `detail` is one message: the invoice can't be paid online (you have no
+            verified payment method of your own, or it is under the gateway
+            minimum), its payment is being recorded, or a payment is in progress.
+            `retry_at` comes with the last one only.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  return_url: { type: array, items: { type: string } }
+                  detail: { type: string }
+                  retry_at: { type: string, format: date-time }
+              example:
+                detail: A payment is already in progress. Please try again once it completes.
+                retry_at: '2026-10-15T11:42:00+05:45'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SubSellerForbidden' }
+        '404':
+          description: >
+            No open live-mode invoice with this number that you issued: unknown,
+            paid, test-mode, SUQO's own, another parent's, or the sub-seller is
+            deactivated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetailError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
   /api/v1/fees/dues/:
     get:
       operationId: listFeeDues
@@ -2791,6 +2858,33 @@ components:
         paid_amount: { type: string, format: decimal, description: "3 places." }
         paid_at: { type: [string, 'null'], format: date-time }
         status: { type: string, enum: [open, paid] }
+        pay_url:
+          type: [string, 'null']
+          description: >
+            A link the sub-seller pays the invoice with, without logging in (be-suqo #1778). It works
+            until the invoice is paid. Null when it wouldn't work: SUQO's own invoice, paid,
+            test-mode, under the NPR 50 gateway minimum, a deactivated sub-seller, or a parent with
+            no verified BYOP payment method.
+
+    CreateFeeInvoiceCheckoutSessionRequest:
+      type: object
+      required: [return_url]
+      properties:
+        return_url:
+          type: string
+          maxLength: 200
+          description: Where the sub-seller lands after paying. An http(s) URL or an app deep link.
+
+    FeeInvoiceCheckoutSession:
+      type: object
+      description: >
+        be-suqo ExternalFeeInvoiceCheckoutSerializer. Unlike CheckoutSessionResponse, it has no
+        `reason`, `proration` or `plan_switch`.
+      required: [public_id, expires_at, checkout_url]
+      properties:
+        public_id: { type: string, description: "`cks_…`" }
+        expires_at: { type: string, format: date-time, description: 10 minutes after the session was opened. }
+        checkout_url: { type: string, format: uri }
 
     FeeInvoiceListEnvelope:
       type: object

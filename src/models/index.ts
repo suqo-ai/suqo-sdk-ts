@@ -55,7 +55,11 @@ export type {
   WebhookTestDelivery,
 } from "./Webhook.js";
 export type { Payout } from "./Payout.js";
-export type { FeeInvoice } from "./FeeInvoice.js";
+export type {
+  FeeInvoice,
+  CreateFeeInvoiceCheckoutSessionParams,
+  FeeInvoiceCheckoutSession,
+} from "./FeeInvoice.js";
 export type {
   FeeDue,
   FeeDueParent,

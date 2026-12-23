@@ -40,6 +40,8 @@ import type {
   SubSellerMdr,
   UpdateSubSellerMdrParams,
   FeeInvoice,
+  CreateFeeInvoiceCheckoutSessionParams,
+  FeeInvoiceCheckoutSession,
   FeeDue,
   FeeDueParent,
   FeeDuesPlatformTotals,
@@ -153,6 +155,12 @@ describe("public export surface", () => {
       InvoiceReminderEvent?,
     ] = [];
     expect([mdr.mdrType, shapes]).toEqual([null, []]);
+  });
+
+  it("exports the fee-invoice checkout types from the package root", () => {
+    const params: CreateFeeInvoiceCheckoutSessionParams = { returnUrl: "https://erp.example.com/done" };
+    const shapes: [FeeInvoiceCheckoutSession?] = [];
+    expect([params.returnUrl, shapes]).toEqual(["https://erp.example.com/done", []]);
   });
 
   it("exports every fee-dues type from the package root", () => {

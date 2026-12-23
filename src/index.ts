@@ -82,6 +82,8 @@ export {
   type WebhookTestDelivery,
   type Payout,
   type FeeInvoice,
+  type CreateFeeInvoiceCheckoutSessionParams,
+  type FeeInvoiceCheckoutSession,
   type FeeDue,
   type FeeDueParent,
   type FeeDuesPlatformTotals,

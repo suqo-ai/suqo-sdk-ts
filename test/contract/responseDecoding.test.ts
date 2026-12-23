@@ -174,6 +174,17 @@ describe("contract: response decoding", () => {
       paidAmount: "0.000",
       paidAt: null,
       status: "open",
+      payUrl: null,
+    });
+  });
+
+  it("feeInvoices.createCheckoutSession() decodes the session in camelCase", async () => {
+    await expect(
+      client().feeInvoices.createCheckoutSession("SQ-FI-000123", { returnUrl: "https://erp.example.com/done" }),
+    ).resolves.toEqual({
+      publicId: "cks_contract01",
+      expiresAt: "2026-12-23T17:41:00+05:45",
+      checkoutUrl: "https://sandbox.suqo.ai/checkout/cks_contract01",
     });
   });
 
