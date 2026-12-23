@@ -6,7 +6,8 @@
  * Also set SUQO_BUYER_EMAIL and/or SUQO_BUYER_SMS to `on` or `off` to change those settings (they
  * govern only your own sales of that business). It also reads your MDR on that business's BYOP
  * payments; set SUQO_MDR_TYPE (`percent`/`fixed`) and SUQO_MDR_VALUE to change it, or
- * SUQO_MDR_TYPE=clear to remove it. Your fee invoices are listed last. Registering, consent and KYC
+ * SUQO_MDR_TYPE=clear to remove it. Your fee invoices are listed last, with their pay links; set
+ * SUQO_FEE_INVOICE_NUMBER to open a checkout for a sub-seller to pay one of yours. Registering, consent and KYC
  * resubmission are in register-sub-seller.ts. Your account must be KYC-verified.
  *
  * Run with a sandbox key — either inline, or via a .env file (see examples/README.md):
@@ -71,8 +72,19 @@ if (subSellerId) {
   }
 }
 
+// Opt-in write: a checkout for the sub-seller to pay one of your invoices. Redirect it there right
+// away (10 minutes), and wait for the invoice.paid webhook.
+const invoiceNumber = process.env.SUQO_FEE_INVOICE_NUMBER;
+if (invoiceNumber) {
+  const session = await suqo.feeInvoices.createCheckoutSession(invoiceNumber, {
+    returnUrl: process.env.SUQO_RETURN_URL ?? "https://example.com/invoices/done",
+  });
+  console.log(`\nCheckout for ${invoiceNumber}: ${session.checkoutUrl} (until ${session.expiresAt})`);
+}
+
 for await (const invoice of suqo.feeInvoices.autoPaging()) {
   console.log(`${invoice.number}  ${invoice.period}  from ${invoice.issuer} to ${invoice.payer}  ${invoice.amount}  ${invoice.status}`);
+  if (invoice.payUrl) console.log(`  pay link: ${invoice.payUrl}`);
 }
 
 /** `on` → true, `off` → false, unset → undefined; anything else is a mistake worth stopping on. */

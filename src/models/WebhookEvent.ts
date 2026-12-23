@@ -309,21 +309,22 @@ export interface InvoicePaidEvent extends InvoiceWebhookEventBase {
 }
 
 /**
- * A reminder that BYOP fees are due, sent with SUQO's reminder email (two days before the month
- * ends, on the day, and three and seven days after). Sent to the account that owes them only.
+ * A reminder that BYOP fee invoices are unpaid, sent with SUQO's reminder email on the 1st, 4th and
+ * 8th of the month (Asia/Kathmandu; a missed one can go out a few days later). Sent to the account
+ * that owes them only, and not while it owes SUQO less than NPR 50.
  * Covers SUQO's live-mode invoices only, so it never fires for test-mode invoices on the sandbox.
  * This shape matches be-suqo's sample deliveries.
  */
 export interface InvoiceReminderEvent {
   event: "invoice.reminder";
   account_id: string;
-  /** `YYYY-MM`. */
+  /** `YYYY-MM`: the month just ended. `invoice_ids` can include older ones. */
   period: string;
-  /** Days from the end of the month: negative before it, positive after. */
+  /** Days from the end of `period`: 1, 4 or 8. */
   days_from_month_end: number;
-  /** `true` once `days_from_month_end` is past 0. */
+  /** `false` only on the day-1 reminder, when `invoice_ids` includes `period`'s own new invoice. */
   overdue: boolean;
-  /** Everything owed now. Decimal string. */
+  /** The unpaid total of `invoice_ids`. Decimal string. */
   amount_due: string;
   /** The open invoices' numbers (`SQ-FI-…`). */
   invoice_ids: string[];

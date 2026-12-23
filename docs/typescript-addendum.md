@@ -178,6 +178,7 @@ suqo.subSellers.resubmitKyc(subSellerId, params)            // -> SubSeller (mul
 suqo.subSellers.retrieveMdr(subSellerId)                    // -> SubSellerMdr
 suqo.subSellers.updateMdr(subSellerId, { mdrType?, mdrValue? }) // -> SubSellerMdr (PATCH, both null clears)
 suqo.feeInvoices.list({ page?, pageSize? })                 // -> Page<FeeInvoice>
+suqo.feeInvoices.createCheckoutSession(number, { returnUrl }) // -> FeeInvoiceCheckoutSession (POST, sub-seller pays you)
 suqo.feeDues.list({ page?, pageSize?, status?, dateFrom?, dateTo? }) // -> FeeDuePage (Page<FeeDue> & { totals })
 suqo.withAccount(subSellerId)                               // -> SuqoClient sending Suqo-Account
 suqo.withAccount(id).notificationSettings.retrieve()        // -> NotificationSettings

@@ -176,7 +176,7 @@ const invoiceReminder: InvoiceReminderEvent = {
   event: "invoice.reminder",
   account_id: "usr_gQV4xD8CBrj8Aj8x",
   period: "2026-11",
-  days_from_month_end: 3,
+  days_from_month_end: 4,
   overdue: true,
   amount_due: "152.500",
   invoice_ids: ["SQ-FI-000123"],

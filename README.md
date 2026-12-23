@@ -54,6 +54,8 @@ Set your MDR on a sub-seller's BYOP payments, and follow the monthly fee invoice
 ```ts
 await suqo.subSellers.updateMdr(subSellerId, { mdrType: "percent", mdrValue: "2.50" });
 const invoices = await suqo.feeInvoices.list();
+// Have the sub-seller pay one of yours: redirect it to checkoutUrl
+const { checkoutUrl } = await suqo.feeInvoices.createCheckoutSession("SQ-FI-000123", { returnUrl });
 ```
 
 ### Fee dues

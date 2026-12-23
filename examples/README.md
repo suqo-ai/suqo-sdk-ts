@@ -69,6 +69,7 @@ effects, so read the script's header first:
 | `SUQO_SUBSCRIPTION_ID` + `SUQO_TARGET_PBP_ID` + `SUQO_CHANGE_PLAN=schedule` | `subscriptions.ts` | Books that plan change for the next billing date; nothing is charged now |
 | `SUQO_SUBSCRIPTION_ID` + `SUQO_CHANGE_PLAN=unschedule` | `subscriptions.ts` | Cancels the plan change booked on that subscription |
 | `SUQO_SUB_SELLER_ID` + `SUQO_MDR_TYPE` (`percent`/`fixed`) + `SUQO_MDR_VALUE`, or `SUQO_MDR_TYPE=clear` | `sub-sellers.ts` | Sets or clears your MDR on that business's BYOP payments |
+| `SUQO_FEE_INVOICE_NUMBER` (+ `SUQO_RETURN_URL`) | `sub-sellers.ts` | Opens a checkout session for a sub-seller to pay that fee invoice of yours |
 | `SUQO_WEBHOOK_ID` | `verify-webhook.ts` | Queues a signed test delivery to that webhook's endpoint |
 
 Files you upload must have an extension that matches their content (`.pdf`, `.png`, `.jpg`,
@@ -86,7 +87,7 @@ Files you upload must have an extension that matches their content (`.pdf`, `.pn
 | [`list-fee-dues.ts`](list-fee-dues.ts)       | `feeDues.list` totals and `feeDues.autoPaging` — read-only.                                 |
 | [`list-customers.ts`](list-customers.ts)     | `list`/`retrieve` — read-only (doesn't exercise `create`/`update`).                       |
 | [`list-payouts.ts`](list-payouts.ts)         | `list`/`retrieve` — read-only.                                                            |
-| [`sub-sellers.ts`](sub-sellers.ts)           | `subSellers.autoPaging`; `withAccount()` → `products.list`/`notificationSettings.retrieve` when `SUQO_SUB_SELLER_ID` is set; `notificationSettings.update` when `SUQO_BUYER_EMAIL`/`SUQO_BUYER_SMS` (`on`/`off`) are set too; `retrieveMdr`/`updateMdr` and `feeInvoices.autoPaging`. |
+| [`sub-sellers.ts`](sub-sellers.ts)           | `subSellers.autoPaging`; `withAccount()` → `products.list`/`notificationSettings.retrieve` when `SUQO_SUB_SELLER_ID` is set; `notificationSettings.update` when `SUQO_BUYER_EMAIL`/`SUQO_BUYER_SMS` (`on`/`off`) are set too; `retrieveMdr`/`updateMdr` and `feeInvoices.autoPaging`; `feeInvoices.createCheckoutSession` when `SUQO_FEE_INVOICE_NUMBER` is set. |
 | [`register-sub-seller.ts`](register-sub-seller.ts) | `subSellers.register` (multipart KYC upload), `requestConsent`/`verifyConsent` and `resubmitKyc` — each only when its env vars are set. Does nothing otherwise. |
 | [`verify-webhook.ts`](verify-webhook.ts)     | Signature verification, including a tampered and a stale delivery. Makes no network call unless `SUQO_WEBHOOK_ID` is set, then queues a `webhooks.testDelivery` and prints its `deliveryId`. |
 

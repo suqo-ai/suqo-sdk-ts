@@ -30,7 +30,7 @@ The SDK wraps exactly the documented API surface:
 | Bank accounts    | `list`, `create`, `retrieve`, `update`, `delete`, `sendOtp`                                         | Specified       |
 | BYOP             | `listPaymentMethods`, `updatePaymentMethod`, `replaceCredentials`, `updateProcessingFee`                         | Specified       |
 | Sub-sellers      | `list`, `autoPaging`, `register`, `requestConsent`, `verifyConsent`, `resubmitKyc`, `retrieveMdr`, `updateMdr`; `client.withAccount(id)` | Specified       |
-| Fee invoices     | `list`, `autoPaging`                                                                                | Specified       |
+| Fee invoices     | `list`, `autoPaging`, `createCheckoutSession`                                                       | Specified       |
 | Fee dues         | `list`, `autoPaging`                                                                                | Specified       |
 | Notification settings | `retrieve`, `update` (on a `withAccount()` client only)                                      | Specified       |
 
@@ -224,6 +224,10 @@ client.subSellers.updateMdr(subSellerId, { mdrType?, mdrValue? })
 client.feeInvoices.list({ page?, pageSize? }) / .autoPaging()
                  -> paginated FeeInvoice list (yours and SUQO's on your sub-seller links;
                     refused with Suqo-Account)
+client.feeInvoices.createCheckoutSession(number, { returnUrl })
+                 -> FeeInvoiceCheckoutSession { publicId, expiresAt, checkoutUrl }
+                    (POST /fees/invoices/{number}/checkout-session/; a sub-seller pays one of your
+                    invoices; rate-limited, §10)
 client.feeDues.list({ page?, pageSize?, status?, dateFrom?, dateTo? }) / .autoPaging()
                  -> paginated FeeDue list (your live BYOP payments' fees) + totals { platform, parent,
                     gatewayFees }; with withAccount(), only that sub-seller's payments through you
@@ -235,7 +239,7 @@ client.withAccount(id).notificationSettings.update(params)
 
 - **Acting as a sub-seller.** `Suqo-Account` is sent only from a `withAccount()`
   client (or the `account` option). Every `subSellers` method and
-  `feeInvoices.list` is refused by the API with that header, so the SDK throws
+  `feeInvoices` method is refused by the API with that header, so the SDK throws
   `SuqoConfigError` before the request.
   `notificationSettings` needs it (the API answers 400 without it), so the SDK
   throws `SuqoConfigError` on a client without an account.
@@ -327,7 +331,7 @@ Normalized hierarchy (same names, idiomatic casing per language):
 | `PermissionDeniedError` | `403` any other body (`detail` alone)           | not `PermissionError` — a Python builtin (Naming Map R2) |
 | `ValidationError`     | `400`                                             | exposes `fieldErrors: Record<string,string[]>`     |
 | `NotFoundError`       | `404`                                             |                                                    |
-| `RateLimitError`      | `429`                                             | live on `checkoutSessions.create`, the BYOP writes, the `subSellers` writes and `webhooks.testDelivery` (§10); exposes `retryAfter` |
+| `RateLimitError`      | `429`                                             | live on `checkoutSessions.create`, `feeInvoices.createCheckoutSession`, the BYOP writes, the `subSellers` writes and `webhooks.testDelivery` (§10); exposes `retryAfter` |
 | `ServerError`         | `5xx`                                             |                                                    |
 | `NetworkError`        | transport failure / timeout                       |                                                    |
 
@@ -452,7 +456,7 @@ on `subSellers.register`, `requestConsent` and `resubmitKyc` (one shared limit,
 10 an hour per account by default), on `subSellers.verifyConsent` (20 an hour
 per account by default, be-suqo `THROTTLE_RATE_SUB_SELLER_CONSENT`), on `webhooks.testDelivery` (10 a minute per account by default),
 on `subscriptions.renew` (shares the `checkoutSessions.create` bucket, 20 a minute per account; be-suqo
-scope `checkout_session`, not in Swagger), and on the bank-account OTP calls: `bankAccounts.sendOtp`
+scope `checkout_session`, not in Swagger), on `feeInvoices.createCheckoutSession` (the same bucket), and on the bank-account OTP calls: `bankAccounts.sendOtp`
 (2 a minute, `THROTTLE_RATE_RESEND_OTP`) and `bankAccounts.update` (5 a minute, `THROTTLE_RATE_OTP_CONFIRM`).
 Figures not in Swagger are be-suqo defaults.
 Every other endpoint is unlimited. All are writes, so the rules below apply
