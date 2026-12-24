@@ -153,7 +153,7 @@ for await (const invoice of suqo.feeInvoices.autoPaging()) {
 }
 ```
 
-- **Same type as SUQO's fee.** `mdrType` is `percent` or `fixed` (NPR per payment) and must match the type of SUQO's platform fee on that sub-seller; otherwise `ValidationError` with `fieldErrors.mdr_type`.
+- **Percent or fixed.** `mdrType` is `percent` or `fixed` (NPR per payment), whatever type SUQO's platform fee is. To change the type, send `mdrValue` too: the saved value isn't converted.
 - **Both or neither.** `updateMdr()` is a partial update (`PATCH`): it sends only the fields you pass, so you can change just `mdrValue` once a type is set. The saved MDR must have both set, or both `null`. Leaving only one set, or a percent over 100, is a `ValidationError` under `fieldErrors.non_field_errors`; a negative value is `fieldErrors.mdr_value`. Passing neither throws `SuqoConfigError`. `mdrValue` is a decimal string.
 - **Later payments only.** A change applies to payments made after it; fees already recorded keep the MDR they were taken with.
 - **Invoices.** `feeInvoices.list()` returns the invoices you issued and SUQO's own on your sub-seller links, newest period first. Yours cover the platform fee plus your MDR; SUQO's for those same payments is the platform fee, and you are its `payer`. Payments with no MDR stay between SUQO and the sub-seller. Amounts are decimal strings with three places; `period` is the first day of the month the fees were taken in. Follow them with the `invoice.issued` and `invoice.paid` [webhooks](webhooks.md#event-payloads).

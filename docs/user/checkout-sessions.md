@@ -21,6 +21,8 @@ session.expiresAt;   // when the URL stops working — about 30 minutes out
 
 **`checkoutUrl` is not proof of payment, and neither is the buyer landing back on `returnUrl`.** Learn the real outcome from `checkout.succeeded`/`checkout.failed` (see [`webhooks.md`](webhooks.md)), matched back to this session by `session_id`, which is the `publicId` above. The session stops working at `expiresAt`, so open a fresh one rather than caching it.
 
+**A failed payment doesn't close the session.** Until it's paid or expires, the buyer can go back to the same `checkoutUrl` and pay again, also on another gateway. You get a `checkout.failed` for each failed attempt, and `checkout.succeeded` may still follow.
+
 ### Items
 
 Each element of `items` is one of two shapes — never a mix within one item:
@@ -56,7 +58,7 @@ const open = await suqo.checkoutSessions.retrieve('cks_3n9k2xQ7m');
 open.lineItems; // CheckoutLineItem[]
 ```
 
-Only an **open** session can be read. Once it's paid or past `expiresAt` — or the id is unknown or another account's — `retrieve()` throws `NotFoundError`. The error's `rawBody` carries the session's `return_url` when it existed.
+Only an **open** session can be read, including while the buyer is paying or after a failed attempt. Once it's paid or past `expiresAt` — or the id is unknown or another account's — `retrieve()` throws `NotFoundError`. The error's `rawBody` carries the session's `return_url` when it existed.
 
 ## Shape
 
@@ -92,7 +94,7 @@ interface CheckoutLineItem {
   nextPaymentDue: string | null; // YYYY-MM-DD
   imageUrls?: string[];          // catalogue items only
   planName?: string | null;      // partner-priced items only
-  subscriptionId?: string;       // the subscription this line pays for
+  subscriptionId?: string;       // renewal and plan-change items only
   creditBalance?: string;        // renewal items with credit only: the balance at opening
   creditApplied?: string;        // the credit this payment spends
   payableAmount?: string;        // what the buyer is charged after credit
@@ -106,7 +108,7 @@ interface CheckoutSeller {
 }
 ```
 
-`imageUrls` appears only on catalogue items and `planName` only on partner-priced ones — each is absent, not `null`, on the other kind. `subscriptionId` names the subscription each line pays for, on every item. It doesn't tell a renewal from a new purchase, and neither does `sessionType`; `reason` does (`new`, `renewal`, `plan_change` or `billing_fee`). On a plan-change session, `proration` carries the quote it was opened with and `planSwitch` the plan being left and the plan being bought. `create()` returns the same three fields next to `checkoutUrl`. Every other nullable field comes back `null`, never `undefined`.
+`imageUrls` appears only on catalogue items and `planName` only on partner-priced ones — each is absent, not `null`, on the other kind. `subscriptionId` names the subscription a renewal or plan-change line pays for. It's absent on a new purchase, even once the buyer has started paying: read that id from the `checkout.succeeded` webhook's `line_items`. To tell a renewal from a new purchase use `reason`, not `sessionType` (`new`, `renewal`, `plan_change` or `billing_fee`). On a plan-change session, `proration` carries the quote it was opened with and `planSwitch` the plan being left and the plan being bought. `create()` returns the same three fields next to `checkoutUrl`. Every other nullable field comes back `null`, never `undefined`.
 
 ## Retries
 

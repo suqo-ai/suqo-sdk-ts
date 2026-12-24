@@ -418,7 +418,7 @@ under `data`); the helper verifies signatures for it but callers should not use
 it to exercise payload parsing.
 
 **Checkout events (changed in 2.0.0).** `checkout.succeeded` and
-`checkout.failed` are sent once per checkout session, not once per
+`checkout.failed` report the whole checkout session, not one
 subscription: `{ event, session_id, amount, status, line_items }`. `session_id`
 is the `cks_…` returned as `publicId` when the session was opened; `amount` is
 the session total. Each entry in `line_items` carries `name`, `amount`,
@@ -427,8 +427,11 @@ the session total. Each entry in `line_items` carries `name`, `amount`,
 catalogue item adds `image_urls`, a partner-priced one `plan_name`. There is no
 top-level `subscription_id`. Every line item — catalogue or partner-priced, new
 purchase or renewal, on `checkout.succeeded` and `checkout.failed` — carries its
-own `subscription_id`; grant access by it. On `checkout.failed` it is a placeholder
-subscription that never activates. Payments made before the API added the field
+own `subscription_id`; grant access by it. On `checkout.failed` it is an unpaid
+subscription, which a retry by the same buyer usually reuses. `checkout.succeeded`
+is sent once per session; `checkout.failed` once per failed payment attempt. The
+buyer can retry the session until it expires, so `checkout.succeeded` may follow a
+`checkout.failed` with the same `session_id`, never the other way round. Payments made before the API added the field
 lack it. Payments taken through the
 legacy `subscriptions.create` report through the same payload.
 
