@@ -138,8 +138,8 @@ const renewalReminder: SubscriptionRenewalReminderEvent = {
 const planChanged: SubscriptionPlanChangedEvent = {
   event: "subscription.plan_changed",
   subscription_id: "e403e090-6bfb-4739-a6d7-0d4bd2ac69f5",
-  previous_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
-  new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
+  previous_plan: { pbp_id: "pbp_1fdc8d72f", name: "Gym Membership", type: "tiered", plan_name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+  new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Gym Membership", type: "tiered", plan_name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
   source: "prorate_immediately",
   effective_date: "2026-12-09T10:15:00+05:45",
   credit_added: "0.00",

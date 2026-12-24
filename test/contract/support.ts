@@ -306,8 +306,8 @@ export const handlers: HttpHandler[] = [
   http.post(`${SANDBOX_BASE_URL}/api/v1/subscriptions/:id/change-preview/`, async ({ request }) => {
     await capture(request);
     return HttpResponse.json({
-      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
-      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
+      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Gym Membership", type: "tiered", plan_name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Gym Membership", type: "tiered", plan_name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
       type: "upgrade",
       basis: "last_payment",
       current_daily_rate: 33.3333,
@@ -326,8 +326,8 @@ export const handlers: HttpHandler[] = [
   http.post(`${SANDBOX_BASE_URL}/api/v1/subscriptions/:id/change/`, async ({ request }) => {
     await capture(request);
     return HttpResponse.json({
-      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
-      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
+      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Gym Membership", type: "tiered", plan_name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Gym Membership", type: "tiered", plan_name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
       type: "upgrade",
       basis: "last_payment",
       current_daily_rate: "33.3333",
@@ -355,8 +355,8 @@ export const handlers: HttpHandler[] = [
         new_expiry_date: "2026-12-23",
       },
       plan_switch: {
-        old_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
-        new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
+        old_plan: { pbp_id: "pbp_1fdc8d72f", name: "Gym Membership", type: "tiered", plan_name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+        new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Gym Membership", type: "tiered", plan_name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
       },
     });
   }),

@@ -227,7 +227,7 @@ export interface paths {
         put?: never;
         /**
          * Open a checkout session
-         * @description Opens a session for one to ten items and returns a URL for the buyer to pay, valid for about 30 minutes. Each item is either a catalogue item (`pbp_id` alone) or a partner-priced item (`name`, `amount`, `interval_type`, `interval_count` together) — never a mix. Prices are snapshotted at creation. If two items resolve to the same product, only the last is kept, silently. With `customer_id`, the buyer goes straight to payment; without it, they enter their full name, email, phone and address at checkout. The outcome arrives on `checkout.succeeded` / `checkout.failed`, keyed by `session_id` (this `public_id`).
+         * @description Opens a session for one to ten items and returns a URL for the buyer to pay, valid for about 30 minutes. Each item is either a catalogue item (`pbp_id` alone) or a partner-priced item (`name`, `amount`, `interval_type`, `interval_count` together) — never a mix. Prices are snapshotted at creation. If two items resolve to the same product, only the last is kept, silently. With `customer_id`, the buyer goes straight to payment; without it, they enter their full name, email, phone and address at checkout. The outcome arrives on `checkout.succeeded` / `checkout.failed`, keyed by `session_id` (this `public_id`). Until the session is paid or expires the buyer can pay again after a failed attempt, also on another gateway, so `checkout.failed` reports one attempt and `checkout.succeeded` may still follow (be-suqo #1787).
          *     The one rate-limited endpoint: 20 sessions a minute per account.
          *     NOTE (write op): not auto-retryable until idempotency ships.
          */
@@ -247,7 +247,7 @@ export interface paths {
         };
         /**
          * Retrieve a checkout session
-         * @description Reads one of your own OPEN sessions. Once paid or past `expires_at` it answers 404, as does an unknown id or another account's. Shape confirmed against a captured response (2026-10-05): `line_items` is an array and `is_expired` a boolean (Swagger says object and string).
+         * @description Reads one of your own OPEN sessions. Once paid or past `expires_at` it answers 404, as does an unknown id or another account's. Starting a payment doesn't close it (be-suqo #1787). Shape confirmed against a captured response (2026-10-05): `line_items` is an array and `is_expired` a boolean (Swagger says object and string).
          */
         get: operations["retrieveCheckoutSession"];
         put?: never;
@@ -725,7 +725,7 @@ export interface paths {
         head?: never;
         /**
          * Set a sub-seller's MDR
-         * @description Sets or clears (both null) your MDR on one active sub-seller's BYOP payments. A partial update: only the fields you send change, and the result must still have both set or both null. PUT is not allowed (`http_method_names`). A change applies to later payments; fees already recorded keep their MDR. Refused with the `Suqo-Account` header; needs your own KYC verified. Swagger operationId `sub-sellers_mdr_partial_update`.
+         * @description Sets or clears (both null) your MDR on one active sub-seller's BYOP payments. A partial update: only the fields you send change, and the result must still have both set or both null. PUT is not allowed (`http_method_names`). A change applies to later payments; fees already recorded keep their MDR. The value isn't converted when only the type changes, so send both. Refused with the `Suqo-Account` header; needs your own KYC verified. Swagger operationId `sub-sellers_mdr_partial_update`.
          *     NOTE (write op): not auto-retried by the SDK.
          */
         patch: operations["updateSubSellerMdr"];
@@ -1176,7 +1176,15 @@ export interface components {
         PlanSwitchPlan: {
             /** @description Null for an inline price. */
             pbp_id?: string | null;
+            /** @description The product's name. */
             name?: string | null;
+            /**
+             * @description The product's type. Null for an inline price. Added by be-suqo #1786; a plan-change session opened before it lacks the key.
+             * @enum {string|null}
+             */
+            type?: "simple" | "tiered" | null;
+            /** @description The plan's name. Set only on a `tiered` product. Added with `type`. */
+            plan_name?: string | null;
             /** @description One period at checkout today, whole NPR: offer applied, VAT included. Swagger says integer; be-suqo subscriber/services/ plan_change.plan_summary sends null when the subscription's metadata can't be priced. */
             price?: number | null;
             interval_type?: string;
@@ -1226,7 +1234,7 @@ export interface components {
             plan_name?: string | null;
             /**
              * Format: uuid
-             * @description The subscription this line pays for, on every item (new purchase or renewal). Missing from Swagger; confirmed by backend (2026-11-20).
+             * @description The subscription this line pays for, on a renewal or plan-change item. Absent on a new purchase, even once the buyer has started paying (be-suqo CheckoutSessionDetailSerializer, #1787); the `checkout.*` webhooks carry it on every item. Missing from Swagger.
              */
             subscription_id?: string;
             /**
@@ -1527,7 +1535,7 @@ export interface components {
         /** @description The parent's MDR on one sub-seller's BYOP payments. Both null = no MDR. be-suqo ExternalTenantMdrSerializer (stored as company.Tenant cut_type/cut_value). */
         SubSellerMdr: {
             /**
-             * @description `FeeType`; same type as the sub-seller's SUQO fee.
+             * @description `FeeType`; whatever type the sub-seller's SUQO fee is.
              * @enum {string|null}
              */
             mdr_type?: "percent" | "fixed" | null;
@@ -1537,7 +1545,7 @@ export interface components {
              */
             mdr_value?: string | null;
         };
-        /** @description Partial update (PATCH): send either field or both. The saved result must have both set, or both null (no MDR). `mdr_type` must match the SUQO platform fee type on that sub-seller (Tenant.clean); `mdr_value` is 0 or more, and at most 100 for `percent` (DB constraints, reported under `non_field_errors`). */
+        /** @description Partial update (PATCH): send either field or both. The saved result must have both set, or both null (no MDR). `mdr_type` can be either, whatever type SUQO's platform fee is (be-suqo b5e481e); `mdr_value` is 0 or more, and at most 100 for `percent` (DB constraints, reported under `non_field_errors`). */
         UpdateSubSellerMdrRequest: {
             /** @enum {string|null} */
             mdr_type?: "percent" | "fixed" | null;
@@ -3522,7 +3530,7 @@ export interface operations {
                     "application/json": components["schemas"]["SubSellerMdr"];
                 };
             };
-            /** @description `mdr_type` does not match the SUQO fee type (keyed `mdr_type`), a negative `mdr_value` (keyed `mdr_value`), or only one of the two set, or a percent over 100 (keyed `non_field_errors`). */
+            /** @description A negative `mdr_value` (keyed `mdr_value`), an unknown `mdr_type` (keyed `mdr_type`), or only one of the two set, or a percent over 100 (keyed `non_field_errors`). */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -4,6 +4,7 @@ import type {
   IntervalType,
   PlanChangeBasis,
   PlanChangeType,
+  ProductType,
   VatType,
 } from "./wireEnums.js";
 
@@ -78,7 +79,12 @@ export interface CreateCheckoutSessionParams {
 export interface PlanSwitchPlan {
   /** `null` for an inline price. */
   pbpId: string | null;
+  /** The product's name, or the name of an inline price. */
   name: string | null;
+  /** The product's type: `simple` or `tiered`. `null` for an inline price, or when the API doesn't send it. */
+  type: ProductType | null;
+  /** The plan's name (e.g. `"Pro"`). Set only on a `tiered` product; `null` otherwise. */
+  planName: string | null;
   /**
    * One period at today's checkout price, whole NPR, offer applied and VAT included. `null` when
    * SUQO can't price the plan (Swagger says it is always an integer; be-suqo's `plan_summary` can
@@ -171,8 +177,9 @@ export interface CheckoutLineItem {
   /** Partner-priced items only. */
   planName?: string | null;
   /**
-   * The subscription this line pays for — on every item, new purchase or renewal. Absent only on
-   * sessions created before the API added it.
+   * The subscription this line pays for, on a renewal or plan-change item. Absent on a new
+   * purchase, even once the buyer has started paying: get that id from the `line_items` of the
+   * `checkout.succeeded` webhook.
    */
   subscriptionId?: string;
   /** Renewal items only, when the buyer has renewal credit: the balance this checkout was opened with. Decimal string. */
@@ -195,7 +202,7 @@ export interface CheckoutSeller {
 /**
  * An open checkout session, as returned by `checkoutSessions.retrieve()` (`openapi.yaml`
  * `CheckoutSession`). Only an open session can be read: once paid or expired, retrieving it throws
- * `NotFoundError`.
+ * `NotFoundError`. A started or failed payment doesn't close it: the buyer can try again until then.
  */
 export interface CheckoutSession extends CheckoutSessionReasonFields {
   publicId: string;

@@ -542,7 +542,10 @@ paths:
         the last is kept, silently. With `customer_id`, the buyer goes straight
         to payment; without it, they enter their full name, email, phone and
         address at checkout. The outcome arrives on `checkout.succeeded` /
-        `checkout.failed`, keyed by `session_id` (this `public_id`).
+        `checkout.failed`, keyed by `session_id` (this `public_id`). Until the
+        session is paid or expires the buyer can pay again after a failed
+        attempt, also on another gateway, so `checkout.failed` reports one
+        attempt and `checkout.succeeded` may still follow (be-suqo #1787).
 
         The one rate-limited endpoint: 20 sessions a minute per account.
 
@@ -575,7 +578,8 @@ paths:
       summary: Retrieve a checkout session
       description: >
         Reads one of your own OPEN sessions. Once paid or past `expires_at` it
-        answers 404, as does an unknown id or another account's. Shape confirmed
+        answers 404, as does an unknown id or another account's. Starting a
+        payment doesn't close it (be-suqo #1787). Shape confirmed
         against a captured response (2026-10-05): `line_items` is an array and
         `is_expired` a boolean (Swagger says object and string).
       parameters:
@@ -1527,7 +1531,8 @@ paths:
         payments. A partial update: only the fields you send change, and the
         result must still have both set or both null. PUT is not allowed
         (`http_method_names`). A change applies to later payments; fees
-        already recorded keep their MDR. Refused with the `Suqo-Account`
+        already recorded keep their MDR. The value isn't converted when only
+        the type changes, so send both. Refused with the `Suqo-Account`
         header; needs your own KYC verified. Swagger operationId
         `sub-sellers_mdr_partial_update`.
 
@@ -1546,15 +1551,13 @@ paths:
               schema: { $ref: '#/components/schemas/SubSellerMdr' }
         '400':
           description: >
-            `mdr_type` does not match the SUQO fee type (keyed `mdr_type`), a
-            negative `mdr_value` (keyed `mdr_value`), or only one of the two
-            set, or a percent over 100 (keyed `non_field_errors`).
+            A negative `mdr_value` (keyed `mdr_value`), an unknown `mdr_type`
+            (keyed `mdr_type`), or only one of the two set, or a percent over
+            100 (keyed `non_field_errors`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FieldError' }
               examples:
-                type:
-                  value: { mdr_type: ["Must match the SUQO fee type (percent)."] }
                 pair:
                   value: { non_field_errors: ["Set the type and a value of 0 or more together, or neither."] }
                 percent:
@@ -2364,7 +2367,16 @@ components:
       type: object
       properties:
         pbp_id: { type: [string, 'null'], description: Null for an inline price. }
-        name: { type: [string, 'null'] }
+        name: { type: [string, 'null'], description: "The product's name." }
+        type:
+          type: [string, 'null']
+          enum: [simple, tiered, null]
+          description: >
+            The product's type. Null for an inline price. Added by be-suqo
+            #1786; a plan-change session opened before it lacks the key.
+        plan_name:
+          type: [string, 'null']
+          description: The plan's name. Set only on a `tiered` product. Added with `type`.
         price:
           type: [integer, 'null']
           description: >
@@ -2430,8 +2442,9 @@ components:
           type: string
           format: uuid
           description: >-
-            The subscription this line pays for, on every item (new purchase or renewal). Missing
-            from Swagger; confirmed by backend (2026-11-20).
+            The subscription this line pays for, on a renewal or plan-change item. Absent on a new
+            purchase, even once the buyer has started paying (be-suqo CheckoutSessionDetailSerializer,
+            #1787); the `checkout.*` webhooks carry it on every item. Missing from Swagger.
         credit_balance:
           type: string
           format: decimal
@@ -2830,15 +2843,15 @@ components:
         be-suqo ExternalTenantMdrSerializer (stored as company.Tenant
         cut_type/cut_value).
       properties:
-        mdr_type: { type: [string, 'null'], enum: [percent, fixed, null], description: "`FeeType`; same type as the sub-seller's SUQO fee." }
+        mdr_type: { type: [string, 'null'], enum: [percent, fixed, null], description: "`FeeType`; whatever type the sub-seller's SUQO fee is." }
         mdr_value: { type: [string, 'null'], format: decimal, description: "max_digits 14, 2 places, min 0. 0-100 for percent, NPR for fixed." }
 
     UpdateSubSellerMdrRequest:
       type: object
       description: >
         Partial update (PATCH): send either field or both. The saved result
-        must have both set, or both null (no MDR). `mdr_type` must match the
-        SUQO platform fee type on that sub-seller (Tenant.clean); `mdr_value`
+        must have both set, or both null (no MDR). `mdr_type` can be either,
+        whatever type SUQO's platform fee is (be-suqo b5e481e); `mdr_value`
         is 0 or more, and at most 100 for `percent` (DB constraints, reported
         under `non_field_errors`).
       properties:

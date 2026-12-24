@@ -1,5 +1,5 @@
 import type { SubscriptionStatus } from "./Subscription.js";
-import type { GatewayMode, IntervalType, KycStatus, Loose, VatType } from "./wireEnums.js";
+import type { GatewayMode, IntervalType, KycStatus, Loose, ProductType, VatType } from "./wireEnums.js";
 
 /**
  * The confirmed webhook event payload shapes, re-checked on 2026-11-19 against delivery samples
@@ -44,14 +44,14 @@ interface CheckoutEventLineItem {
   /**
    * The subscription this item pays for. Every item in a checkout session carries its own —
    * catalogue or partner-priced, Test or Live. Grant access by this, not a top-level field.
-   * On `checkout.failed` it is a placeholder subscription that never activates (usually reused
-   * if the buyer retries). Optional because payments made before the API added it lack it.
+   * On `checkout.failed` it is a subscription nobody has paid for. A retry by the same buyer
+   * usually reuses it, so it can still become active. Optional because payments made before the API added it lack it.
    */
   subscription_id?: string;
 }
 
 /**
- * Fields shared by both checkout events. **Changed in 2.0.0:** one delivery per checkout
+ * Fields shared by both checkout events. **Changed in 2.0.0:** one event for the whole checkout
  * session, keyed by `session_id`, carrying `line_items` — not one per subscription keyed by a
  * top-level `subscription_id`. Payments taken through the legacy `subscriptions.create()` report
  * through this same payload.
@@ -78,8 +78,10 @@ export interface CheckoutSucceededEvent extends CheckoutWebhookEventBase {
 }
 
 /**
- * A failed checkout — final, after SUQO's own retries. `status` is always `"failed"`; the specific
- * failure reason is deliberately not in the payload.
+ * A payment attempt failed. **Not final for the session:** the buyer can pay again until it expires,
+ * so one `session_id` can get several of these and then a `checkout.succeeded`. Never sent after
+ * `checkout.succeeded`. `status` is always `"failed"`; the specific failure reason is deliberately
+ * not in the payload.
  */
 export interface CheckoutFailedEvent extends CheckoutWebhookEventBase {
   event: "checkout.failed";
@@ -210,7 +212,12 @@ export interface KycStatusChangedEvent {
 interface PlanChangedEventPlan {
   /** `null` for an inline price. */
   pbp_id: string | null;
+  /** The product's name, or the name of an inline price. */
   name: string | null;
+  /** The product's type. `null` for an inline price. Optional: events sent before the API added it lack it. */
+  type?: ProductType | null;
+  /** The plan's name, on a `tiered` product; `null` otherwise. Optional like `type`. */
+  plan_name?: string | null;
   /** One period at today's checkout price, whole NPR, offer applied, VAT included. `null` if SUQO couldn't price it. */
   price: number | null;
   interval_type: IntervalType;
