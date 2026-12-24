@@ -315,4 +315,73 @@ describe("ByopResource", () => {
     ).rejects.toBeInstanceOf(SuqoConfigError);
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it("updatePaymentMethod() PATCHes is_active to /byop/payment-methods/{id}/ and returns the method's row", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ ...wirePaymentMethod, is_active: true }));
+    await expect(byop().updatePaymentMethod(PM_ID, { isActive: true })).resolves.toEqual({
+      ...paymentMethod,
+      isActive: true,
+    });
+    expect(lastCall()).toEqual({
+      url: `${BASE}/payment-methods/${PM_ID}/`,
+      method: "PATCH",
+      body: { is_active: true },
+    });
+  });
+
+  it("updatePaymentMethod() sends is_active false to turn a method off", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wirePaymentMethod));
+    await byop().updatePaymentMethod(PM_ID, { isActive: false });
+    expect(lastCall().body).toEqual({ is_active: false });
+  });
+
+  it("updatePaymentMethod() surfaces turning on an unconfigured method as a field error on is_active", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ is_active: ["Configure eSewa before turning it on."] }, 400),
+    );
+    const err = await byop()
+      .updatePaymentMethod(PM_ID, { isActive: true })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ValidationError);
+    expect((err as ValidationError).fieldErrors).toEqual({
+      is_active: ["Configure eSewa before turning it on."],
+    });
+  });
+
+  it("updatePaymentMethod() on a non-BYOP account is PermissionDeniedError", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ detail: "Your own payment account isn't enabled." }, 403),
+    );
+    await expect(byop().updatePaymentMethod(PM_ID, { isActive: false })).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
+  });
+
+  it("updatePaymentMethod() is not retried on a 429", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ detail: "Request was throttled. Expected available in 6 seconds." }, 429),
+    );
+    await expect(byop().updatePaymentMethod(PM_ID, { isActive: true })).rejects.toBeInstanceOf(
+      RateLimitError,
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, unknown]>([
+    ["a missing isActive", {}],
+    ["a string isActive", { isActive: "true" }],
+    ["no params", undefined],
+  ])("updatePaymentMethod() refuses %s before any request", async (_name, params) => {
+    await expect(
+      byop().updatePaymentMethod(PM_ID, params as { isActive: boolean }),
+    ).rejects.toBeInstanceOf(SuqoConfigError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("updatePaymentMethod() refuses an empty id before any request", async () => {
+    await expect(byop().updatePaymentMethod("", { isActive: true })).rejects.toBeInstanceOf(
+      SuqoConfigError,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });

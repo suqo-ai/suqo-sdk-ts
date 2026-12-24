@@ -104,8 +104,8 @@ describe("contract: response decoding", () => {
   it("subscriptions.changePreview() decodes PlanChangeQuote, a numeric daily rate as a string and no checkout as null", async () => {
     const quote = await client().subscriptions.changePreview("30b0af58-c8bc-4f79-9917-51208b73a0ed", { pbpId: "pbp_1" });
     expect(quote).toEqual({
-      currentPlan: { pbpId: "pbp_1fdc8d72f", name: "Basic", price: 999, intervalType: "month", intervalCount: 1 },
-      newPlan: { pbpId: "pbp_7a2e4c91b", name: "Pro", price: 1999, intervalType: "month", intervalCount: 1 },
+      currentPlan: { pbpId: "pbp_1fdc8d72f", name: "Gym Membership", type: "tiered", planName: "Basic", price: 999, intervalType: "month", intervalCount: 1 },
+      newPlan: { pbpId: "pbp_7a2e4c91b", name: "Gym Membership", type: "tiered", planName: "Pro", price: 1999, intervalType: "month", intervalCount: 1 },
       type: "upgrade",
       basis: "last_payment",
       currentDailyRate: "33.3333",
@@ -136,10 +136,10 @@ describe("contract: response decoding", () => {
 
   it("subscriptions.change() decodes the session's reason, proration and planSwitch", async () => {
     const result = await client().subscriptions.change("30b0af58-c8bc-4f79-9917-51208b73a0ed", { pbpId: "pbp_1" });
-    expect([result.reason, result.proration?.creditAdded, result.planSwitch?.newPlan.pbpId]).toEqual([
+    expect([result.reason, result.proration?.creditAdded, result.planSwitch?.newPlan.planName]).toEqual([
       "plan_change",
       "0.00",
-      "pbp_7a2e4c91b",
+      "Pro",
     ]);
   });
 
@@ -174,7 +174,24 @@ describe("contract: response decoding", () => {
       paidAmount: "0.000",
       paidAt: null,
       status: "open",
+      payUrl: null,
     });
+  });
+
+  it("feeInvoices.createCheckoutSession() decodes the session in camelCase", async () => {
+    await expect(
+      client().feeInvoices.createCheckoutSession("SQ-FI-000123", { returnUrl: "https://erp.example.com/done" }),
+    ).resolves.toEqual({
+      publicId: "cks_contract01",
+      expiresAt: "2026-12-23T17:41:00+05:45",
+      checkoutUrl: "https://sandbox.suqo.ai/checkout/cks_contract01",
+    });
+  });
+
+  it("feeDues.list() decodes the page and its totals in camelCase", async () => {
+    const page = await client().feeDues.list();
+    expect(page.totals.platform).toEqual({ dueNow: "0.000", invoiced: "0.000", accruing: "15.000", total: "15.000" });
+    expect(page.results[0]).toMatchObject({ totalFee: "15.000", netAmount: "965.000", status: "accruing", parent: null });
   });
 
   it("customers.list() decodes into camelCase Customer objects, id kept as a string (bug #42)", async () => {
@@ -311,6 +328,12 @@ describe("contract: response decoding", () => {
     await expect(
       client().byop.replaceCredentials(mockPaymentMethod.payment_type_id, { paymentType: "khalti", merchantSecret: "s" }),
     ).resolves.toBeUndefined();
+  });
+
+  it("byop.updatePaymentMethod() decodes the method's row in camelCase", async () => {
+    const pm = await client().byop.updatePaymentMethod(mockPaymentMethod.payment_type_id, { isActive: true });
+    expect(pm).toMatchObject({ paymentTypeId: mockPaymentMethod.payment_type_id, isActive: true });
+    expect(pm).not.toHaveProperty("is_active");
   });
 
   it("decimal-shaped fields (price, total_subscribers) stay strings end to end, never coerced to number", async () => {

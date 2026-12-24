@@ -1,7 +1,8 @@
 # Rate limiting
 
 > **Status: Live, on a few writes.** The API rate-limits
-> `checkoutSessions.create()`, `subscriptions.renew()`, the BYOP writes,
+> `checkoutSessions.create()`, `subscriptions.renew()`,
+> `feeInvoices.createCheckoutSession()`, the BYOP writes,
 > `webhooks.testDelivery()`, the sub-seller writes and the bank-account OTP
 > calls. Every other call is unlimited. See
 > [`SDK-SPEC.md` §10](../../specs/SDK-SPEC.md).
@@ -11,11 +12,12 @@
 | Call | Limit | Over the limit |
 |---|---|---|
 | `checkoutSessions.create()` | 20 sessions a minute, per account | `429` → `RateLimitError` |
-| `byop.replaceCredentials()`, `byop.updateProcessingFee()` | Not published | `429` → `RateLimitError` |
+| `byop.updatePaymentMethod()`, `byop.replaceCredentials()`, `byop.updateProcessingFee()` | 10 a minute combined, per account (backend default `THROTTLE_RATE_BYOP`; Swagger lists the `429` but not the figure) | `429` → `RateLimitError` |
 | `webhooks.testDelivery()` | 10 a minute, per account (default) | `429` → `RateLimitError` |
 | `subSellers.register()`, `subSellers.requestConsent()`, `subSellers.resubmitKyc()` | 10 an hour combined, per account (default) | `429` → `RateLimitError` |
 | `subSellers.verifyConsent()` | 20 an hour, per account (backend default `THROTTLE_RATE_SUB_SELLER_CONSENT`; Swagger lists the `429` but not the figure) | `429` → `RateLimitError` |
 | `subscriptions.renew()` | Shares `checkoutSessions.create()`'s 20 a minute, per account (be-suqo `ExternalSubscriptionRenewView`, scope `checkout_session`; not in Swagger) | `429` → `RateLimitError` |
+| `feeInvoices.createCheckoutSession()` | Shares `checkoutSessions.create()`'s 20 a minute, per account (backend default `THROTTLE_RATE_CHECKOUT_SESSION`) | `429` → `RateLimitError` |
 | `bankAccounts.sendOtp()` | 2 a minute, per account (backend default `THROTTLE_RATE_RESEND_OTP`; Swagger lists the `429` but not the figure) | `429` → `RateLimitError` |
 | `bankAccounts.update()` | 5 a minute, per account (backend default `THROTTLE_RATE_OTP_CONFIRM`; Swagger lists the `429` but not the figure), so the emailed code can't be brute-forced | `429` → `RateLimitError` |
 

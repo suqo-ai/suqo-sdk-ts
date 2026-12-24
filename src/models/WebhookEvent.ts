@@ -1,5 +1,5 @@
 import type { SubscriptionStatus } from "./Subscription.js";
-import type { GatewayMode, IntervalType, KycStatus, Loose, VatType } from "./wireEnums.js";
+import type { GatewayMode, IntervalType, KycStatus, Loose, ProductType, VatType } from "./wireEnums.js";
 
 /**
  * The confirmed webhook event payload shapes, re-checked on 2026-11-19 against delivery samples
@@ -44,14 +44,14 @@ interface CheckoutEventLineItem {
   /**
    * The subscription this item pays for. Every item in a checkout session carries its own —
    * catalogue or partner-priced, Test or Live. Grant access by this, not a top-level field.
-   * On `checkout.failed` it is a placeholder subscription that never activates (usually reused
-   * if the buyer retries). Optional because payments made before the API added it lack it.
+   * On `checkout.failed` it is a subscription nobody has paid for. A retry by the same buyer
+   * usually reuses it, so it can still become active. Optional because payments made before the API added it lack it.
    */
   subscription_id?: string;
 }
 
 /**
- * Fields shared by both checkout events. **Changed in 2.0.0:** one delivery per checkout
+ * Fields shared by both checkout events. **Changed in 2.0.0:** one event for the whole checkout
  * session, keyed by `session_id`, carrying `line_items` — not one per subscription keyed by a
  * top-level `subscription_id`. Payments taken through the legacy `subscriptions.create()` report
  * through this same payload.
@@ -78,8 +78,10 @@ export interface CheckoutSucceededEvent extends CheckoutWebhookEventBase {
 }
 
 /**
- * A failed checkout — final, after SUQO's own retries. `status` is always `"failed"`; the specific
- * failure reason is deliberately not in the payload.
+ * A payment attempt failed. **Not final for the session:** the buyer can pay again until it expires,
+ * so one `session_id` can get several of these and then a `checkout.succeeded`. Never sent after
+ * `checkout.succeeded`. `status` is always `"failed"`; the specific failure reason is deliberately
+ * not in the payload.
  */
 export interface CheckoutFailedEvent extends CheckoutWebhookEventBase {
   event: "checkout.failed";
@@ -210,7 +212,12 @@ export interface KycStatusChangedEvent {
 interface PlanChangedEventPlan {
   /** `null` for an inline price. */
   pbp_id: string | null;
+  /** The product's name, or the name of an inline price. */
   name: string | null;
+  /** The product's type. `null` for an inline price. Optional: events sent before the API added it lack it. */
+  type?: ProductType | null;
+  /** The plan's name, on a `tiered` product; `null` otherwise. Optional like `type`. */
+  plan_name?: string | null;
   /** One period at today's checkout price, whole NPR, offer applied, VAT included. `null` if SUQO couldn't price it. */
   price: number | null;
   interval_type: IntervalType;
@@ -272,7 +279,7 @@ export interface SubscriptionScheduledChangeCancelledEvent {
 interface InvoiceWebhookEventBase {
   /** The invoice number (`SQ-FI-…`), the `number` that `feeInvoices.list()` returns. */
   invoice_id: string;
-  /** `"suqo"`, or the parent's `usr_…` id for a parent's MDR. */
+  /** `"suqo"`, or the parent's `usr_…` id for a parent's invoice (platform fee plus its MDR). */
   issuer: string;
   /** The account that owes it (`usr_…`). */
   account_id: string;
@@ -294,8 +301,9 @@ interface InvoiceWebhookEventBase {
 }
 
 /**
- * A monthly BYOP fee invoice was issued. Sent to the account that owes it, and for an invoice on a
- * sub-seller link also to that link's parent. Swagger lists the event name but documents no
+ * A monthly BYOP fee invoice was issued. Sent to the account that owes it, and for a sub-seller's
+ * invoice on a parent's link also to that parent. SUQO's invoice for fees a parent collects is owed
+ * by the parent and sent to it only. Swagger lists the event name but documents no
  * payload; this shape matches be-suqo's sample deliveries.
  */
 export interface InvoiceIssuedEvent extends InvoiceWebhookEventBase {
@@ -308,21 +316,22 @@ export interface InvoicePaidEvent extends InvoiceWebhookEventBase {
 }
 
 /**
- * A reminder that BYOP fees are due, sent with SUQO's reminder email (two days before the month
- * ends, on the day, and three and seven days after). Sent to the account that owes them only.
+ * A reminder that BYOP fee invoices are unpaid, sent with SUQO's reminder email on the 1st, 4th and
+ * 8th of the month (Asia/Kathmandu; a missed one can go out a few days later). Sent to the account
+ * that owes them only, and not while it owes SUQO less than NPR 50.
  * Covers SUQO's live-mode invoices only, so it never fires for test-mode invoices on the sandbox.
  * This shape matches be-suqo's sample deliveries.
  */
 export interface InvoiceReminderEvent {
   event: "invoice.reminder";
   account_id: string;
-  /** `YYYY-MM`. */
+  /** `YYYY-MM`: the month just ended. `invoice_ids` can include older ones. */
   period: string;
-  /** Days from the end of the month: negative before it, positive after. */
+  /** Days from the end of `period`: 1, 4 or 8. */
   days_from_month_end: number;
-  /** `true` once `days_from_month_end` is past 0. */
+  /** `false` only on the day-1 reminder, when `invoice_ids` includes `period`'s own new invoice. */
   overdue: boolean;
-  /** Everything owed now. Decimal string. */
+  /** The unpaid total of `invoice_ids`. Decimal string. */
   amount_due: string;
   /** The open invoices' numbers (`SQ-FI-…`). */
   invoice_ids: string[];

@@ -167,6 +167,7 @@ suqo.bankAccounts.sendOtp(id)                               // -> void (emails t
 suqo.bankAccounts.update(id, { code, ...details })          // -> BankAccount (PATCH, verifies)
 suqo.bankAccounts.delete(id)                                // -> void
 suqo.byop.listPaymentMethods()                              // -> PaymentMethod[] (unpaginated)
+suqo.byop.updatePaymentMethod(paymentMethodId, { isActive })     // -> PaymentMethod (PATCH, on/off at checkout)
 suqo.byop.replaceCredentials(paymentMethodId, credentials)     // -> void (PATCH, replaces full set)
 suqo.byop.updateProcessingFee(paymentMethodId, { processingFee })     // -> ByopFee (PATCH, null clears)
 suqo.subSellers.list({ page?, pageSize? })                  // -> Page<SubSeller>
@@ -177,6 +178,8 @@ suqo.subSellers.resubmitKyc(subSellerId, params)            // -> SubSeller (mul
 suqo.subSellers.retrieveMdr(subSellerId)                    // -> SubSellerMdr
 suqo.subSellers.updateMdr(subSellerId, { mdrType?, mdrValue? }) // -> SubSellerMdr (PATCH, both null clears)
 suqo.feeInvoices.list({ page?, pageSize? })                 // -> Page<FeeInvoice>
+suqo.feeInvoices.createCheckoutSession(number, { returnUrl }) // -> FeeInvoiceCheckoutSession (POST, sub-seller pays you)
+suqo.feeDues.list({ page?, pageSize?, status?, dateFrom?, dateTo? }) // -> FeeDuePage (Page<FeeDue> & { totals })
 suqo.withAccount(subSellerId)                               // -> SuqoClient sending Suqo-Account
 suqo.withAccount(id).notificationSettings.retrieve()        // -> NotificationSettings
 suqo.withAccount(id).notificationSettings.update(params)    // -> NotificationSettings (PATCH)
@@ -192,7 +195,7 @@ suqo.withAccount(id).notificationSettings.update(params)    // -> NotificationSe
   reads are (spec §8).
 - Wire enums (`intervalType`, `vatType`, `Product.type`,
   `CheckoutSession.sessionType`, `reason`, `prorationMode`, `SubSellerMdr.mdrType`,
-  `FeeInvoice.mode`/`status`, `Payout.status`) are typed as their known values **or** any
+  `FeeInvoice.mode`/`status`, `FeeDue.status`, `Payout.status`) are typed as their known values **or** any
   string, so a value the API adds later still decodes. Their aliases stay
   internal (`src/models/wireEnums.ts`), not exported.
 - A nullable or non-required wire field decodes to `null` when the API omits

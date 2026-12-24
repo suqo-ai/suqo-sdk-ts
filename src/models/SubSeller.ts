@@ -107,8 +107,8 @@ export type SubSellerRegistration =
  */
 export interface SubSellerMdr {
   /**
-   * `percent` or `fixed` (NPR per payment), or any value the API adds later. Must match the type
-   * of SUQO's platform fee on that sub-seller. `null` when no MDR is set.
+   * `percent` or `fixed` (NPR per payment), or any value the API adds later. Either works
+   * whatever type SUQO's platform fee is. `null` when no MDR is set.
    */
   mdrType: FeeType | null;
   /** Decimal string, two places (e.g. `"2.50"`). `null` when no MDR is set. */
@@ -118,10 +118,11 @@ export interface SubSellerMdr {
 /**
  * What `subSellers.updateMdr(subSellerId, params)` accepts (`openapi.yaml` `UpdateSubSellerMdrRequest`,
  * renamed). A partial update: send either field or both. The saved MDR must end up with both set,
- * or both `null` (no MDR), so to set or clear it send both.
+ * or both `null` (no MDR), so to set or clear it send both. Send both to change the type too: the
+ * value isn't converted.
  */
 export interface UpdateSubSellerMdrParams {
-  /** `percent` or `fixed`; must match SUQO's platform fee type on that sub-seller. */
+  /** `percent` or `fixed` (NPR per payment), whatever type SUQO's platform fee is. */
   mdrType?: "percent" | "fixed" | null;
   /** Decimal string, 0 or more, two places at most; at most `"100"` for `percent`. Never a `number`. */
   mdrValue?: string | null;

@@ -54,7 +54,21 @@ Set your MDR on a sub-seller's BYOP payments, and follow the monthly fee invoice
 ```ts
 await suqo.subSellers.updateMdr(subSellerId, { mdrType: "percent", mdrValue: "2.50" });
 const invoices = await suqo.feeInvoices.list();
+// Have the sub-seller pay one of yours: redirect it to checkoutUrl
+const { checkoutUrl } = await suqo.feeInvoices.createCheckoutSession("SQ-FI-000123", { returnUrl });
 ```
+
+### Fee dues
+
+See the fee on each of your BYOP payments, and what you still owe:
+
+```ts
+const { totals, results } = await suqo.feeDues.list();
+totals.platform.dueNow; // "120.000", owed to SUQO now
+results[0]?.parent;     // null: paid to SUQO. Otherwise the parent you pay
+```
+
+See [`fee-dues.md`](docs/user/fee-dues.md).
 
 ### Plan changes
 
@@ -82,6 +96,7 @@ See [`subscriptions.md`](docs/user/subscriptions.md#changing-the-plan).
 | BYOP (own payment gateway) | [`byop.md`](docs/user/byop.md)                                      |
 | Sub-sellers               | [`sub-sellers.md`](docs/user/sub-sellers.md)                         |
 | Your MDR and fee invoices | [`sub-sellers.md`](docs/user/sub-sellers.md#your-mdr-and-fee-invoices) |
+| Fee dues (what you owe)   | [`fee-dues.md`](docs/user/fee-dues.md)                               |
 | Pagination                | [`pagination.md`](docs/user/pagination.md)                           |
 | Errors                    | [`errors.md`](docs/user/errors.md)                                   |
 | Rate limiting             | [`rate-limiting.md`](docs/user/rate-limiting.md)                     |

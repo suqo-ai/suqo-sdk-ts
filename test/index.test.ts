@@ -11,6 +11,7 @@ import type {
   PaymentMethod,
   ByopCredentials,
   UpdateByopFeeParams,
+  UpdateByopPaymentMethodParams,
   ByopFee,
   WebhookTestDelivery,
   SubSeller,
@@ -39,6 +40,15 @@ import type {
   SubSellerMdr,
   UpdateSubSellerMdrParams,
   FeeInvoice,
+  CreateFeeInvoiceCheckoutSessionParams,
+  FeeInvoiceCheckoutSession,
+  FeeDue,
+  FeeDueParent,
+  FeeDuesPlatformTotals,
+  FeeDuesParentTotals,
+  FeeDuesTotals,
+  FeeDuePage,
+  ListFeeDuesParams,
   SubscriptionPlanChangedEvent,
   SubscriptionScheduledChangeCancelledEvent,
   InvoiceIssuedEvent,
@@ -83,14 +93,17 @@ describe("public export surface", () => {
     expect(suqo.payouts).toBeDefined();
     expect(suqo.bankAccounts).toBeDefined();
     expect(suqo.byop).toBeDefined();
+    expect(suqo.feeDues).toBeDefined();
   });
 
   it("exports every payout, bank-account and BYOP model type from the package root", () => {
     const credentials: ByopCredentials = { paymentType: "khalti", merchantSecret: "s" };
     const fee: UpdateByopFeeParams = { processingFee: null };
+    const status: UpdateByopPaymentMethodParams = { isActive: true };
     const shapes: [Payout?, BankAccount?, CreateBankAccountParams?, UpdateBankAccountParams?, PaymentMethod?, ByopFee?] = [];
     expect(credentials.paymentType).toBe("khalti");
     expect(fee.processingFee).toBeNull();
+    expect(status.isActive).toBe(true);
     expect(shapes).toEqual([]);
   });
 
@@ -142,6 +155,18 @@ describe("public export surface", () => {
       InvoiceReminderEvent?,
     ] = [];
     expect([mdr.mdrType, shapes]).toEqual([null, []]);
+  });
+
+  it("exports the fee-invoice checkout types from the package root", () => {
+    const params: CreateFeeInvoiceCheckoutSessionParams = { returnUrl: "https://erp.example.com/done" };
+    const shapes: [FeeInvoiceCheckoutSession?] = [];
+    expect([params.returnUrl, shapes]).toEqual(["https://erp.example.com/done", []]);
+  });
+
+  it("exports every fee-dues type from the package root", () => {
+    const params: ListFeeDuesParams = { status: "due", dateFrom: "2026-12-01" };
+    const shapes: [FeeDue?, FeeDueParent?, FeeDuesPlatformTotals?, FeeDuesParentTotals?, FeeDuesTotals?, FeeDuePage?] = [];
+    expect([params.status, shapes]).toEqual(["due", []]);
   });
 
   it("exports the pagination runtime helpers", () => {

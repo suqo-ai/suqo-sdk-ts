@@ -63,11 +63,13 @@ effects, so read the script's header first:
 | `SUQO_SUB_SELLER_ID` + `SUB_SELLER_KYC_DOCUMENT` | `register-sub-seller.ts` | Resubmits that sub-seller's KYC document (only after a rejection) |
 | `SUQO_SUB_SELLER_ID` + `SUQO_BUYER_EMAIL` / `SUQO_BUYER_SMS` (`on`/`off`) | `sub-sellers.ts` | Turns buyer email/SMS on or off for your sales of that business |
 | `BYOP_PAYMENT_METHOD_ID` + `BYOP_FEE` | `byop.ts` | Sets that method's processing fee (`clear` removes it) |
+| `BYOP_PAYMENT_METHOD_ID` + `BYOP_ACTIVE` (`true`/`false`) | `byop.ts` | Turns that method on or off at checkout |
 | `BYOP_ESEWA_METHOD_ID` + `ESEWA_PRODUCT_CODE` + `ESEWA_SECRET` (+ `ESEWA_INTENT_SECRET`) | `byop.ts` | **Replaces** your eSewa credentials and emails your company address |
 | `SUQO_SUBSCRIPTION_ID` + `SUQO_TARGET_PBP_ID` + `SUQO_CHANGE_PLAN=apply` | `subscriptions.ts` | Moves that subscription onto that price: a downgrade applies at once, an upgrade opens a checkout for the buyer. Without `SUQO_CHANGE_PLAN=apply` it only previews, which changes nothing |
 | `SUQO_SUBSCRIPTION_ID` + `SUQO_TARGET_PBP_ID` + `SUQO_CHANGE_PLAN=schedule` | `subscriptions.ts` | Books that plan change for the next billing date; nothing is charged now |
 | `SUQO_SUBSCRIPTION_ID` + `SUQO_CHANGE_PLAN=unschedule` | `subscriptions.ts` | Cancels the plan change booked on that subscription |
 | `SUQO_SUB_SELLER_ID` + `SUQO_MDR_TYPE` (`percent`/`fixed`) + `SUQO_MDR_VALUE`, or `SUQO_MDR_TYPE=clear` | `sub-sellers.ts` | Sets or clears your MDR on that business's BYOP payments |
+| `SUQO_FEE_INVOICE_NUMBER` (+ `SUQO_RETURN_URL`) | `sub-sellers.ts` | Opens a checkout session for a sub-seller to pay that fee invoice of yours |
 | `SUQO_WEBHOOK_ID` | `verify-webhook.ts` | Queues a signed test delivery to that webhook's endpoint |
 
 Files you upload must have an extension that matches their content (`.pdf`, `.png`, `.jpg`,
@@ -81,10 +83,11 @@ Files you upload must have an extension that matches their content (`.pdf`, `.pn
 | [`checkout-session.ts`](checkout-session.ts) | `checkoutSessions.create`/`retrieve`, and handling the rate limit.                        |
 | [`list-products.ts`](list-products.ts)       | Browsing the catalog — works pre-KYC.                                                     |
 | [`subscriptions.ts`](subscriptions.ts)       | `create` (legacy)/`cancel`/`updateBillingCycle`/`resume`/`renew` (including a renewal covered by credit); `changePreview`/`change` (now or booked for the next billing date) when `SUQO_SUBSCRIPTION_ID`/`SUQO_TARGET_PBP_ID` are set, and `cancelScheduledChange`. |
-| [`byop.ts`](byop.ts)                         | `byop.listPaymentMethods`; `updateProcessingFee` when `BYOP_PAYMENT_METHOD_ID`/`BYOP_FEE` are set; `replaceCredentials` for eSewa (with the optional `intentMerchantSecret`) when `BYOP_ESEWA_METHOD_ID`/`ESEWA_PRODUCT_CODE`/`ESEWA_SECRET` are set. |
+| [`byop.ts`](byop.ts)                         | `byop.listPaymentMethods`; `updatePaymentMethod` when `BYOP_PAYMENT_METHOD_ID`/`BYOP_ACTIVE` are set; `updateProcessingFee` when `BYOP_PAYMENT_METHOD_ID`/`BYOP_FEE` are set; `replaceCredentials` for eSewa (with the optional `intentMerchantSecret`) when `BYOP_ESEWA_METHOD_ID`/`ESEWA_PRODUCT_CODE`/`ESEWA_SECRET` are set. |
+| [`list-fee-dues.ts`](list-fee-dues.ts)       | `feeDues.list` totals and `feeDues.autoPaging` — read-only.                                 |
 | [`list-customers.ts`](list-customers.ts)     | `list`/`retrieve` — read-only (doesn't exercise `create`/`update`).                       |
 | [`list-payouts.ts`](list-payouts.ts)         | `list`/`retrieve` — read-only.                                                            |
-| [`sub-sellers.ts`](sub-sellers.ts)           | `subSellers.autoPaging`; `withAccount()` → `products.list`/`notificationSettings.retrieve` when `SUQO_SUB_SELLER_ID` is set; `notificationSettings.update` when `SUQO_BUYER_EMAIL`/`SUQO_BUYER_SMS` (`on`/`off`) are set too; `retrieveMdr`/`updateMdr` and `feeInvoices.autoPaging`. |
+| [`sub-sellers.ts`](sub-sellers.ts)           | `subSellers.autoPaging`; `withAccount()` → `products.list`/`notificationSettings.retrieve` when `SUQO_SUB_SELLER_ID` is set; `notificationSettings.update` when `SUQO_BUYER_EMAIL`/`SUQO_BUYER_SMS` (`on`/`off`) are set too; `retrieveMdr`/`updateMdr` and `feeInvoices.autoPaging`; `feeInvoices.createCheckoutSession` when `SUQO_FEE_INVOICE_NUMBER` is set. |
 | [`register-sub-seller.ts`](register-sub-seller.ts) | `subSellers.register` (multipart KYC upload), `requestConsent`/`verifyConsent` and `resubmitKyc` — each only when its env vars are set. Does nothing otherwise. |
 | [`verify-webhook.ts`](verify-webhook.ts)     | Signature verification, including a tampered and a stale delivery. Makes no network call unless `SUQO_WEBHOOK_ID` is set, then queues a `webhooks.testDelivery` and prints its `deliveryId`. |
 

@@ -137,7 +137,7 @@ await shop.notificationSettings.update({ buyerSmsNotificationsEnabled: false });
 
 ## Your MDR and fee invoices
 
-You can set an MDR (merchant discount rate) on a sub-seller's BYOP payments made through your account, on top of SUQO's platform fee. SUQO invoices it to the sub-seller monthly on your behalf.
+You can set an MDR (merchant discount rate) on a sub-seller's BYOP payments made through your account, on top of SUQO's platform fee. The sub-seller then pays you both, on one monthly invoice, and you pay SUQO the platform fee.
 
 ```ts
 await suqo.subSellers.updateMdr(subSeller.id, { mdrType: "percent", mdrValue: "2.50" });
@@ -146,14 +146,35 @@ await suqo.subSellers.updateMdr(subSeller.id, { mdrType: null, mdrValue: null })
 
 for await (const invoice of suqo.feeInvoices.autoPaging()) {
   invoice.number;  // "SQ-FI-000123"
-  invoice.issuer;  // your own usr_… id for your MDR, or "suqo"
-  invoice.payer;   // the sub-seller's usr_… id
+  invoice.issuer;  // your own usr_… id, or "suqo"
+  invoice.payer;   // the sub-seller's usr_… id, or yours on SUQO's invoice to you
   invoice.status;  // "open" | "paid"
+  invoice.payUrl;  // a link the sub-seller pays it with, or null
 }
 ```
 
-- **Same type as SUQO's fee.** `mdrType` is `percent` or `fixed` (NPR per payment) and must match the type of SUQO's platform fee on that sub-seller; otherwise `ValidationError` with `fieldErrors.mdr_type`.
+- **Percent or fixed.** `mdrType` is `percent` or `fixed` (NPR per payment), whatever type SUQO's platform fee is. To change the type, send `mdrValue` too: the saved value isn't converted.
 - **Both or neither.** `updateMdr()` is a partial update (`PATCH`): it sends only the fields you pass, so you can change just `mdrValue` once a type is set. The saved MDR must have both set, or both `null`. Leaving only one set, or a percent over 100, is a `ValidationError` under `fieldErrors.non_field_errors`; a negative value is `fieldErrors.mdr_value`. Passing neither throws `SuqoConfigError`. `mdrValue` is a decimal string.
 - **Later payments only.** A change applies to payments made after it; fees already recorded keep the MDR they were taken with.
-- **Invoices.** `feeInvoices.list()` returns the invoices you issued for your MDR and SUQO's own on your sub-seller links, newest period first. Amounts are decimal strings with three places; `period` is the first day of the month the fees were taken in. Follow them with the `invoice.issued` and `invoice.paid` [webhooks](webhooks.md#event-payloads).
-- **Your own account only.** Like the other `subSellers` methods, these and `feeInvoices` throw `SuqoConfigError` on a `withAccount()` client (the API refuses the `Suqo-Account` header), and need your own KYC verified (`KycRequiredError`). A sub-seller listing with its own key gets an empty list: only the parent can list these invoices today.
+- **Invoices.** `feeInvoices.list()` returns the invoices you issued and SUQO's own on your sub-seller links, newest period first. Yours cover the platform fee plus your MDR; SUQO's for those same payments is the platform fee, and you are its `payer`. Payments with no MDR stay between SUQO and the sub-seller. Amounts are decimal strings with three places; `period` is the first day of the month the fees were taken in. Follow them with the `invoice.issued` and `invoice.paid` [webhooks](webhooks.md#event-payloads).
+- **Pay link.** `payUrl` lets the sub-seller pay without logging in, and works until the invoice is paid. Anyone holding it can open it, so send it only to that business. It's `null` when it wouldn't work: SUQO's own invoice, one that is paid, test-mode or under NPR 50, a deactivated sub-seller, or when you have no verified payment method of your own ([BYOP](byop.md)).
+- **Your own account only.** Like the other `subSellers` methods, these and `feeInvoices` throw `SuqoConfigError` on a `withAccount()` client (the API refuses the `Suqo-Account` header), and need your own KYC verified (`KycRequiredError`). A sub-seller listing with its own key gets an empty list: only the parent can list these invoices today. It can see what it owes, per payment, with [`feeDues.list()`](fee-dues.md).
+
+### Taking the payment in your own app
+
+To have a sub-seller pay one of your invoices from your own app, open a checkout for it and redirect the sub-seller there:
+
+```ts
+const session = await suqo.feeInvoices.createCheckoutSession("SQ-FI-000123", {
+  returnUrl: "https://erp.example.com/invoices/done",
+});
+session.checkoutUrl; // redirect the sub-seller here right away
+session.expiresAt;   // 10 minutes after the session was opened
+```
+
+- **The number** is the invoice's `number`, also `invoice_id` on the `invoice.issued` webhook.
+- **Paid in full, to you.** The money goes to your own payment accounts, and the sub-seller is already set as the customer.
+- **Short-lived.** Calling again returns the same session while it is open and unpaid. To send a link instead, use `payUrl`.
+- **`returnUrl` is not proof of payment.** Wait for the `invoice.paid` [webhook](webhooks.md#event-payloads). If the sub-seller opens the same session from its invoice email or dashboard before paying, your `returnUrl` is dropped.
+- **Errors.** `NotFoundError` unless it's an open live-mode invoice you issued to an active sub-seller. `ValidationError` on `fieldErrors.return_url` for a bad URL; otherwise its `message` says why the invoice can't be paid now: it can't be paid online, its payment is being recorded, or a payment is in progress. For that last one, `err.rawBody` carries `retry_at`, when to try again.
+- **Rate limit.** Shares `checkoutSessions.create()`'s [limit](rate-limiting.md). A write, so never retried automatically.

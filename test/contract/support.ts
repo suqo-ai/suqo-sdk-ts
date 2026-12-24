@@ -306,8 +306,8 @@ export const handlers: HttpHandler[] = [
   http.post(`${SANDBOX_BASE_URL}/api/v1/subscriptions/:id/change-preview/`, async ({ request }) => {
     await capture(request);
     return HttpResponse.json({
-      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
-      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
+      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Gym Membership", type: "tiered", plan_name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Gym Membership", type: "tiered", plan_name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
       type: "upgrade",
       basis: "last_payment",
       current_daily_rate: 33.3333,
@@ -326,8 +326,8 @@ export const handlers: HttpHandler[] = [
   http.post(`${SANDBOX_BASE_URL}/api/v1/subscriptions/:id/change/`, async ({ request }) => {
     await capture(request);
     return HttpResponse.json({
-      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
-      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
+      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Gym Membership", type: "tiered", plan_name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Gym Membership", type: "tiered", plan_name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
       type: "upgrade",
       basis: "last_payment",
       current_daily_rate: "33.3333",
@@ -355,8 +355,8 @@ export const handlers: HttpHandler[] = [
         new_expiry_date: "2026-12-23",
       },
       plan_switch: {
-        old_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
-        new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
+        old_plan: { pbp_id: "pbp_1fdc8d72f", name: "Gym Membership", type: "tiered", plan_name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+        new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Gym Membership", type: "tiered", plan_name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
       },
     });
   }),
@@ -388,6 +388,33 @@ export const handlers: HttpHandler[] = [
     });
   }),
 
+  // ExternalFeeDuesResponseSerializer: the page with totals on top.
+  http.get(`${SANDBOX_BASE_URL}/api/v1/fees/dues/`, async ({ request }) => {
+    await capture(request);
+    return HttpResponse.json({
+      totals: {
+        platform: { due_now: "0.000", invoiced: "0.000", accruing: "15.000", total: "15.000" },
+        parent: { invoiced: "0.000", accruing: "0.000", total: "0.000" },
+        gateway_fees: "20.000",
+      },
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          transaction_id: "9f1c2a34-0000-4000-8000-000000000001",
+          date: "2026-12-20T10:00:00+05:45",
+          amount: "1000.000",
+          gateway_fee: "20.000",
+          net_amount: "965.000",
+          total_fee: "15.000",
+          status: "accruing",
+          parent: null,
+        },
+      ],
+    });
+  }),
+
   // ExternalFeeInvoiceSerializer, paginated by BasePagination.
   http.get(`${SANDBOX_BASE_URL}/api/v1/fee-invoices/`, async ({ request }) => {
     await capture(request);
@@ -406,9 +433,23 @@ export const handlers: HttpHandler[] = [
           paid_amount: "0.000",
           paid_at: null,
           status: "open",
+          pay_url: null,
         },
       ],
     });
+  }),
+
+  // ExternalFeeInvoiceCheckoutSerializer; built from be-suqo's code, not captured yet.
+  http.post(`${SANDBOX_BASE_URL}/api/v1/fees/invoices/:number/checkout-session/`, async ({ request }) => {
+    await capture(request);
+    return HttpResponse.json(
+      {
+        public_id: "cks_contract01",
+        expires_at: "2026-12-23T17:41:00+05:45",
+        checkout_url: "https://sandbox.suqo.ai/checkout/cks_contract01",
+      },
+      { status: 201 },
+    );
   }),
 
   http.get(`${SANDBOX_BASE_URL}/api/v1/customers/`, async ({ request }) => {
@@ -579,6 +620,13 @@ export const handlers: HttpHandler[] = [
   http.patch(`${SANDBOX_BASE_URL}/api/v1/byop/credentials/:id/`, async ({ request }) => {
     await capture(request);
     return HttpResponse.json({ detail: "Credentials saved successfully." });
+  }),
+
+  // Status PATCH: body from be-suqo BYOP_PAYMENT_METHOD_STATUS_DOCS (the method's row); not captured yet.
+  http.patch(`${SANDBOX_BASE_URL}/api/v1/byop/payment-methods/:id/`, async ({ request }) => {
+    await capture(request);
+    const body = (await request.clone().json()) as Record<string, unknown>;
+    return HttpResponse.json({ ...mockPaymentMethod, is_active: body.is_active });
   }),
 
   http.patch(`${SANDBOX_BASE_URL}/api/v1/byop/fees/:id/`, async ({ request }) => {

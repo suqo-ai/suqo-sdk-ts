@@ -77,7 +77,11 @@ tags:
       themselves.
   - name: FeeInvoices
     description: >
-      The monthly BYOP fee invoices on your sub-seller links — yours for your MDR, and SUQO's.
+      The monthly BYOP fee invoices on your sub-seller links — yours, for SUQO's platform fee plus
+      your MDR, and SUQO's.
+  - name: FeeDues
+    description: >
+      The fee on each of your live BYOP payments, what you owe, and whether you pay SUQO or a parent.
   - name: NotificationSettings
     description: >
       Your buyer email/SMS override for the sub-seller selected by `Suqo-Account`.
@@ -538,7 +542,10 @@ paths:
         the last is kept, silently. With `customer_id`, the buyer goes straight
         to payment; without it, they enter their full name, email, phone and
         address at checkout. The outcome arrives on `checkout.succeeded` /
-        `checkout.failed`, keyed by `session_id` (this `public_id`).
+        `checkout.failed`, keyed by `session_id` (this `public_id`). Until the
+        session is paid or expires the buyer can pay again after a failed
+        attempt, also on another gateway, so `checkout.failed` reports one
+        attempt and `checkout.succeeded` may still follow (be-suqo #1787).
 
         The one rate-limited endpoint: 20 sessions a minute per account.
 
@@ -571,7 +578,8 @@ paths:
       summary: Retrieve a checkout session
       description: >
         Reads one of your own OPEN sessions. Once paid or past `expires_at` it
-        answers 404, as does an unknown id or another account's. Shape confirmed
+        answers 404, as does an unknown id or another account's. Starting a
+        payment doesn't close it (be-suqo #1787). Shape confirmed
         against a captured response (2026-10-05): `line_items` is an array and
         `is_expired` a boolean (Swagger says object and string).
       parameters:
@@ -789,10 +797,10 @@ paths:
       summary: List payment methods
       description: >
         The account's payment methods, hidden ones included (`is_active=false`).
-        Not paginated. A method's `payment_type_id` is the id the credentials
-        and fee routes take. Show, hide and reorder stay on the dashboard.
+        Not paginated. A method's `payment_type_id` is the id the credentials,
+        fee and status routes take. Reorder stays on the dashboard.
         Not gated on BYOP: an account not on BYOP still gets its list (captured
-        2026-11-20 on test-dev; only the credentials and fee writes answer
+        2026-11-20 on test-dev; only the credentials, fee and status writes answer
         `ByopForbidden`).
       responses:
         '200':
@@ -896,6 +904,53 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/FieldError' }
               example: { processing_fee: ["This gateway reports its own fee on each payment."] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ByopForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/byop/payment-methods/{payment_method_id}/:
+    patch:
+      operationId: updateByopPaymentMethod
+      tags: [Byop]
+      summary: Turn a payment method on or off
+      description: >
+        Turns one payment method on (`is_active=true`) or off
+        (`is_active=false`) at checkout. The method keeps its `order`; reorder
+        stays on the dashboard. A method can't be turned on until its
+        credentials are saved, and at least one method must stay on once the
+        account has a verified one. Returns the method's row, same shape as
+        `listByopPaymentMethods`. Same throttle scope as the other BYOP writes
+        (`byop`, 10 a minute by default, `THROTTLE_RATE_BYOP`). Swagger's
+        operationId is `byop_payment-methods_partial_update` (be-suqo
+        `ExternalBYOPPaymentMethodStatusView`, `BYOP_PAYMENT_METHOD_STATUS_DOCS`).
+        An unknown id is a 404 whatever the body.
+
+        NOTE (write op): not auto-retryable until idempotency ships.
+      parameters:
+        - $ref: '#/components/parameters/PaymentMethodId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateByopPaymentMethodRequest' }
+      responses:
+        '200':
+          description: Payment method updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentMethod' }
+        '400':
+          description: >
+            `is_active` missing or not a boolean; turned on before credentials
+            are saved ("Configure <gateway> before turning it on."), or for a
+            method that can't be BYOP ("<gateway> isn't available with your own
+            payment account."); or turned off when it would leave no method on
+            ("At least one payment method must stay active.").
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldError' }
+              example: { is_active: ["Configure eSewa before turning it on."] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/ByopForbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1476,7 +1531,8 @@ paths:
         payments. A partial update: only the fields you send change, and the
         result must still have both set or both null. PUT is not allowed
         (`http_method_names`). A change applies to later payments; fees
-        already recorded keep their MDR. Refused with the `Suqo-Account`
+        already recorded keep their MDR. The value isn't converted when only
+        the type changes, so send both. Refused with the `Suqo-Account`
         header; needs your own KYC verified. Swagger operationId
         `sub-sellers_mdr_partial_update`.
 
@@ -1495,15 +1551,13 @@ paths:
               schema: { $ref: '#/components/schemas/SubSellerMdr' }
         '400':
           description: >
-            `mdr_type` does not match the SUQO fee type (keyed `mdr_type`), a
-            negative `mdr_value` (keyed `mdr_value`), or only one of the two
-            set, or a percent over 100 (keyed `non_field_errors`).
+            A negative `mdr_value` (keyed `mdr_value`), an unknown `mdr_type`
+            (keyed `mdr_type`), or only one of the two set, or a percent over
+            100 (keyed `non_field_errors`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FieldError' }
               examples:
-                type:
-                  value: { mdr_type: ["Must match the SUQO fee type (percent)."] }
                 pair:
                   value: { non_field_errors: ["Set the type and a value of 0 or more together, or neither."] }
                 percent:
@@ -1518,10 +1572,14 @@ paths:
       tags: [FeeInvoices]
       summary: List fee invoices
       description: >
-        Fee invoices you issued for your MDR, plus SUQO's on your sub-seller
-        links, newest period first. Paginated. Refused with the
+        Fee invoices you issued (SUQO's platform fee plus your MDR), plus SUQO's
+        on your sub-seller links, newest period first. Paginated. Refused with the
         `Suqo-Account` header; needs your own KYC verified. be-suqo
         ExternalFeeInvoiceListView (#1725), no Swagger docs of its own.
+
+        NOTE: be-suqo #1761 moved this route to `/api/v1/fees/invoices/`, same
+        contract, and removed this path (404). The SDK still calls this one,
+        pending a human decision (breaking change, specs/versioning.md).
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
@@ -1533,6 +1591,119 @@ paths:
               schema: { $ref: '#/components/schemas/FeeInvoiceListEnvelope' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/SubSellerForbidden' }
+
+  /api/v1/fees/invoices/{number}/checkout-session/:
+    post:
+      operationId: createFeeInvoiceCheckoutSession
+      tags: [FeeInvoices]
+      summary: Open a checkout session for a fee invoice
+      description: >
+        Opens the checkout session in which a sub-seller pays one of the invoices
+        you issued, in full, on your own payment accounts. The sub-seller is
+        already set as the customer. Redirect it to `checkout_url` right away:
+        the session lasts 10 minutes. To send a link instead, use the invoice's
+        `pay_url`, which works until the invoice is paid. Calling again returns
+        the same session while it is open and unpaid. `return_url` is where the
+        sub-seller lands after paying, unless it opens the same session itself
+        from the email or its dashboard before paying: the last one to open it
+        decides. The `invoice.paid` webhook says when the invoice is paid.
+        Shares the checkout session rate limit. Refused with `Suqo-Account`;
+        needs your own KYC verified. be-suqo ExternalFeeInvoiceCheckoutView
+        (#1778).
+
+        NOTE (write op): not auto-retryable until idempotency ships.
+      parameters:
+        - name: number
+          in: path
+          required: true
+          schema: { type: string, example: SQ-FI-000123 }
+          description: The invoice's `number`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateFeeInvoiceCheckoutSessionRequest' }
+      responses:
+        '201':
+          description: Checkout session opened, or the open unpaid one returned.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeInvoiceCheckoutSession' }
+        '400':
+          description: >
+            `return_url` holds a list of messages when it was rejected. Otherwise
+            `detail` is one message: the invoice can't be paid online (you have no
+            verified payment method of your own, or it is under the gateway
+            minimum), its payment is being recorded, or a payment is in progress.
+            `retry_at` comes with the last one only.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  return_url: { type: array, items: { type: string } }
+                  detail: { type: string }
+                  retry_at: { type: string, format: date-time }
+              example:
+                detail: A payment is already in progress. Please try again once it completes.
+                retry_at: '2026-10-15T11:42:00+05:45'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SubSellerForbidden' }
+        '404':
+          description: >
+            No open live-mode invoice with this number that you issued: unknown,
+            paid, test-mode, SUQO's own, another parent's, or the sub-seller is
+            deactivated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetailError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/fees/dues/:
+    get:
+      operationId: listFeeDues
+      tags: [FeeDues]
+      summary: List fee dues
+      description: >
+        Your live BYOP payment fees, newest first, with what you owe and to
+        whom. No parent on the payment: `total_fee` is the platform fee, paid to
+        SUQO, and `parent` is null. Through a parent: `total_fee` is the
+        platform fee plus the parent's fee, paid to the parent, and `parent`
+        shows the split. `totals` cover all your fees, not the page or the
+        filters. Paginated. With `Suqo-Account`, only that sub-seller's payments
+        made through your link. Needs KYC verified. be-suqo ExternalFeeDuesView
+        (#1752).
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: status
+          in: query
+          description: >
+            Matches the status of SUQO's own fee (be-suqo SellerFeeFilter). For a
+            payment made through a parent this can differ from the row's
+            `status`, which follows the parent's invoice.
+          schema: { type: string, enum: [due, accruing, invoiced, paid] }
+        - name: date_from
+          in: query
+          description: Payments made on or after this day (Asia/Kathmandu).
+          schema: { type: string, format: date }
+        - name: date_to
+          in: query
+          description: Payments made on or before this day (Asia/Kathmandu).
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: A page of fees, with totals.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeDueListEnvelope' }
+        '400':
+          description: A refused filter value, keyed on the filter. Not in Swagger.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /api/v1/configurations/notifications/:
     parameters:
@@ -1546,6 +1717,11 @@ paths:
         `Suqo-Account`; both on until turned off. Governs only your own sales
         of that business. Without the header: 400. Swagger operationId
         `configurations_notifications_read`.
+
+        NOTE: be-suqo #1761 removed `buyer_sms_notifications_enabled` from this
+        route: GET and PATCH no longer return it, and a PATCH that sends it is
+        accepted but changes nothing. The schemas keep it pending a human
+        decision (breaking change, specs/versioning.md).
       responses:
         '200':
           description: The current switches.
@@ -2125,7 +2301,8 @@ components:
       description: >
         A partner-priced item. `amount` must already include any discount — the
         docs state there is no separate discount field (Swagger lists an
-        optional `discount_amount`; not exposed by the SDK pending
+        optional `discount_amount`, which can't be negative and must leave at
+        least NPR 50 after it comes off `amount`; not exposed by the SDK pending
         confirmation).
       properties:
         name: { type: string }
@@ -2190,7 +2367,16 @@ components:
       type: object
       properties:
         pbp_id: { type: [string, 'null'], description: Null for an inline price. }
-        name: { type: [string, 'null'] }
+        name: { type: [string, 'null'], description: "The product's name." }
+        type:
+          type: [string, 'null']
+          enum: [simple, tiered, null]
+          description: >
+            The product's type. Null for an inline price. Added by be-suqo
+            #1786; a plan-change session opened before it lacks the key.
+        plan_name:
+          type: [string, 'null']
+          description: The plan's name. Set only on a `tiered` product. Added with `type`.
         price:
           type: [integer, 'null']
           description: >
@@ -2256,8 +2442,9 @@ components:
           type: string
           format: uuid
           description: >-
-            The subscription this line pays for, on every item (new purchase or renewal). Missing
-            from Swagger; confirmed by backend (2026-11-20).
+            The subscription this line pays for, on a renewal or plan-change item. Absent on a new
+            purchase, even once the buyer has started paying (be-suqo CheckoutSessionDetailSerializer,
+            #1787); the `checkout.*` webhooks carry it on every item. Missing from Swagger.
         credit_balance:
           type: string
           format: decimal
@@ -2459,7 +2646,7 @@ components:
         payment_type_id:
           type: string
           format: uuid
-          description: The id the BYOP credentials and fee routes take.
+          description: The id the BYOP credentials, fee and status routes take.
         payment_type:
           type: string
           description: >
@@ -2470,7 +2657,7 @@ components:
         alias: { type: [string, 'null'] }
         logo: { type: [string, 'null'] }
         order: { type: integer }
-        is_active: { type: boolean, description: false when hidden. }
+        is_active: { type: boolean, description: false when turned off (hidden at checkout). }
         fee:
           type: [string, 'null']
           description: >
@@ -2490,6 +2677,14 @@ components:
           - type: string
           - type: boolean
       example: { product_code: "EPAYTEST", merchant_secret: "8gBm/:&EnhH.1/q" }
+
+    UpdateByopPaymentMethodRequest:
+      type: object
+      required: [is_active]
+      properties:
+        is_active:
+          type: boolean
+          description: true turns the method on at checkout, false turns it off.
 
     UpdateByopFeeRequest:
       type: object
@@ -2648,15 +2843,15 @@ components:
         be-suqo ExternalTenantMdrSerializer (stored as company.Tenant
         cut_type/cut_value).
       properties:
-        mdr_type: { type: [string, 'null'], enum: [percent, fixed, null], description: "`FeeType`; same type as the sub-seller's SUQO fee." }
+        mdr_type: { type: [string, 'null'], enum: [percent, fixed, null], description: "`FeeType`; whatever type the sub-seller's SUQO fee is." }
         mdr_value: { type: [string, 'null'], format: decimal, description: "max_digits 14, 2 places, min 0. 0-100 for percent, NPR for fixed." }
 
     UpdateSubSellerMdrRequest:
       type: object
       description: >
         Partial update (PATCH): send either field or both. The saved result
-        must have both set, or both null (no MDR). `mdr_type` must match the
-        SUQO platform fee type on that sub-seller (Tenant.clean); `mdr_value`
+        must have both set, or both null (no MDR). `mdr_type` can be either,
+        whatever type SUQO's platform fee is (be-suqo b5e481e); `mdr_value`
         is 0 or more, and at most 100 for `percent` (DB constraints, reported
         under `non_field_errors`).
       properties:
@@ -2669,13 +2864,40 @@ components:
       properties:
         number: { type: string, example: SQ-FI-000123 }
         issuer: { type: string, description: "The issuing parent's `usr_…`, or `suqo`." }
-        payer: { type: string, description: "The sub-seller that owes it, `usr_…`." }
+        payer: { type: string, description: "The account that owes it, `usr_…`: the sub-seller, or the parent for SUQO's invoice on fees the parent collects." }
         period: { type: string, format: date, description: First day of the month the fees were frozen in (Nepal time). }
         mode: { type: string, enum: [test, live] }
         amount: { type: string, format: decimal, description: "3 places." }
         paid_amount: { type: string, format: decimal, description: "3 places." }
         paid_at: { type: [string, 'null'], format: date-time }
         status: { type: string, enum: [open, paid] }
+        pay_url:
+          type: [string, 'null']
+          description: >
+            A link the sub-seller pays the invoice with, without logging in (be-suqo #1778). It works
+            until the invoice is paid. Null when it wouldn't work: SUQO's own invoice, paid,
+            test-mode, under the NPR 50 gateway minimum, a deactivated sub-seller, or a parent with
+            no verified BYOP payment method.
+
+    CreateFeeInvoiceCheckoutSessionRequest:
+      type: object
+      required: [return_url]
+      properties:
+        return_url:
+          type: string
+          maxLength: 200
+          description: Where the sub-seller lands after paying. An http(s) URL or an app deep link.
+
+    FeeInvoiceCheckoutSession:
+      type: object
+      description: >
+        be-suqo ExternalFeeInvoiceCheckoutSerializer. Unlike CheckoutSessionResponse, it has no
+        `reason`, `proration` or `plan_switch`.
+      required: [public_id, expires_at, checkout_url]
+      properties:
+        public_id: { type: string, description: "`cks_…`" }
+        expires_at: { type: string, format: date-time, description: 10 minutes after the session was opened. }
+        checkout_url: { type: string, format: uri }
 
     FeeInvoiceListEnvelope:
       type: object
@@ -2686,6 +2908,76 @@ components:
         results:
           type: array
           items: { $ref: '#/components/schemas/FeeInvoice' }
+
+    FeeDue:
+      type: object
+      description: be-suqo ExternalFeeDueSerializer. Amounts have 3 places.
+      required: [transaction_id, date, amount, gateway_fee, net_amount, total_fee, status, parent]
+      properties:
+        transaction_id: { type: string }
+        date: { type: string, format: date-time, description: When the payment was made. }
+        amount: { type: string, format: decimal }
+        gateway_fee: { type: string, format: decimal }
+        net_amount: { type: string, format: decimal }
+        total_fee: { type: string, format: decimal, description: "The platform fee, plus the parent's fee when `parent` is set." }
+        status:
+          type: string
+          enum: [due, accruing, invoiced, paid]
+          description: >
+            `accruing` waits for the monthly invoice. Follows the parent's
+            invoice when `parent` is set. Untyped in Swagger (SerializerMethodField);
+            values from be-suqo FeeStatus.
+        parent:
+          oneOf:
+            - { $ref: '#/components/schemas/FeeDueParent' }
+            - { type: 'null' }
+
+    FeeDueParent:
+      type: object
+      required: [id, platform_fee, parent_fee]
+      properties:
+        id: { type: string, description: "The parent's `usr_…`." }
+        platform_fee: { type: string, format: decimal }
+        parent_fee: { type: string, format: decimal }
+
+    FeeDuesPlatformTotals:
+      type: object
+      description: Unpaid fees owed to SUQO.
+      required: [due_now, invoiced, accruing, total]
+      properties:
+        due_now: { type: string, format: decimal }
+        invoiced: { type: string, format: decimal }
+        accruing: { type: string, format: decimal }
+        total: { type: string, format: decimal }
+
+    FeeDuesParentTotals:
+      type: object
+      description: Unpaid fees owed to a parent, platform fee included.
+      required: [invoiced, accruing, total]
+      properties:
+        invoiced: { type: string, format: decimal }
+        accruing: { type: string, format: decimal }
+        total: { type: string, format: decimal }
+
+    FeeDuesTotals:
+      type: object
+      required: [platform, parent, gateway_fees]
+      properties:
+        platform: { $ref: '#/components/schemas/FeeDuesPlatformTotals' }
+        parent: { $ref: '#/components/schemas/FeeDuesParentTotals' }
+        gateway_fees: { type: string, format: decimal, description: "On every payment, paid ones included." }
+
+    FeeDueListEnvelope:
+      type: object
+      required: [totals, count, next, previous, results]
+      properties:
+        totals: { $ref: '#/components/schemas/FeeDuesTotals' }
+        count: { type: integer }
+        next: { type: [string, 'null'] }
+        previous: { type: [string, 'null'] }
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/FeeDue' }
 
     DetailError:
       type: object

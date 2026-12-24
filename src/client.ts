@@ -13,6 +13,7 @@ import {
   SubSellersResource,
   NotificationSettingsResource,
   FeeInvoicesResource,
+  FeeDuesResource,
 } from "./resources/index.js";
 
 /** Options accepted by {@link SuqoClient}'s constructor (SDK-SPEC.md §2, §4; addendum §5). */
@@ -78,14 +79,16 @@ export class SuqoClient {
   readonly payouts: PayoutsResource;
   /** Add, verify (emailed code), edit and delete the bank account payouts go to (SDK-SPEC.md §5). */
   readonly bankAccounts: BankAccountsResource;
-  /** BYOP: list payment methods, replace your own gateway credentials and set the processing fee (SDK-SPEC.md §5). */
+  /** BYOP: list payment methods, turn one on or off, replace your own gateway credentials and set the processing fee (SDK-SPEC.md §5). */
   readonly byop: ByopResource;
   /** Register the businesses you act for, ask for consent, and follow or resubmit their KYC. */
   readonly subSellers: SubSellersResource;
   /** Your buyer email/SMS override for the sub-seller a {@link SuqoClient.withAccount} client acts for. */
   readonly notificationSettings: NotificationSettingsResource;
-  /** The monthly BYOP fee invoices on your sub-seller links: the ones you issued for your MDR, and SUQO's (SDK-SPEC.md §5, §6). */
+  /** The monthly BYOP fee invoices on your sub-seller links: the ones you issued (platform fee plus your MDR), and SUQO's. Open a checkout for a sub-seller to pay yours (SDK-SPEC.md §5, §6). */
   readonly feeInvoices: FeeInvoicesResource;
+  /** The fee on each of your live BYOP payments, what you still owe, and whether you pay SUQO or a parent (SDK-SPEC.md §5, §6). */
+  readonly feeDues: FeeDuesResource;
 
   constructor(options: SuqoClientOptions) {
     this.#config = new SdkConfig(options);
@@ -102,6 +105,7 @@ export class SuqoClient {
     this.subSellers = new SubSellersResource(http);
     this.notificationSettings = new NotificationSettingsResource(http);
     this.feeInvoices = new FeeInvoicesResource(http);
+    this.feeDues = new FeeDuesResource(http);
   }
 
   /**

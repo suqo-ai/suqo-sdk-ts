@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpClient } from "../../src/http/HttpClient.js";
 import { SdkConfig } from "../../src/config/SdkConfig.js";
 import { CheckoutSessionsResource, deserializeCheckoutSession } from "../../src/resources/checkoutSessions.js";
-import { deserializeCheckoutSessionResponse } from "../../src/resources/serialization.js";
+import { deserializeCheckoutSessionResponse, deserializePlanSwitchPlan } from "../../src/resources/serialization.js";
 import { NotFoundError, RateLimitError, SuqoConfigError, ValidationError } from "../../src/errors/SuqoError.js";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -110,6 +110,20 @@ describe("deserializeCheckoutSessionResponse", () => {
       "33.3333",
       null,
     ]);
+  });
+});
+
+describe("deserializePlanSwitchPlan", () => {
+  const wire = { pbp_id: "pbp_1", name: "Gym", price: 1200, interval_type: "month", interval_count: 1 };
+
+  it("maps type and plan_name to type and planName", () => {
+    const plan = deserializePlanSwitchPlan({ ...wire, type: "tiered", plan_name: "Pro" });
+    expect([plan.type, plan.planName]).toEqual(["tiered", "Pro"]);
+  });
+
+  it("decodes both as null when the API doesn't send them (sessions opened before it did)", () => {
+    const plan = deserializePlanSwitchPlan(wire);
+    expect([plan.type, plan.planName]).toEqual([null, null]);
   });
 });
 
