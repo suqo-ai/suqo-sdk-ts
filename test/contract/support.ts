@@ -306,8 +306,8 @@ export const handlers: HttpHandler[] = [
   http.post(`${SANDBOX_BASE_URL}/api/v1/subscriptions/:id/change-preview/`, async ({ request }) => {
     await capture(request);
     return HttpResponse.json({
-      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
-      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
+      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Gym Membership", type: "tiered", plan_name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Gym Membership", type: "tiered", plan_name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
       type: "upgrade",
       basis: "last_payment",
       current_daily_rate: 33.3333,
@@ -326,8 +326,8 @@ export const handlers: HttpHandler[] = [
   http.post(`${SANDBOX_BASE_URL}/api/v1/subscriptions/:id/change/`, async ({ request }) => {
     await capture(request);
     return HttpResponse.json({
-      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
-      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
+      current_plan: { pbp_id: "pbp_1fdc8d72f", name: "Gym Membership", type: "tiered", plan_name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+      new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Gym Membership", type: "tiered", plan_name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
       type: "upgrade",
       basis: "last_payment",
       current_daily_rate: "33.3333",
@@ -355,8 +355,8 @@ export const handlers: HttpHandler[] = [
         new_expiry_date: "2026-12-23",
       },
       plan_switch: {
-        old_plan: { pbp_id: "pbp_1fdc8d72f", name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
-        new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
+        old_plan: { pbp_id: "pbp_1fdc8d72f", name: "Gym Membership", type: "tiered", plan_name: "Basic", price: 999, interval_type: "month", interval_count: 1 },
+        new_plan: { pbp_id: "pbp_7a2e4c91b", name: "Gym Membership", type: "tiered", plan_name: "Pro", price: 1999, interval_type: "month", interval_count: 1 },
       },
     });
   }),
@@ -389,7 +389,7 @@ export const handlers: HttpHandler[] = [
   }),
 
   // ExternalFeeInvoiceSerializer, paginated by BasePagination.
-  http.get(`${SANDBOX_BASE_URL}/api/v1/fee-invoices/`, async ({ request }) => {
+  http.get(`${SANDBOX_BASE_URL}/api/v1/fees/invoices/`, async ({ request }) => {
     await capture(request);
     return HttpResponse.json({
       count: 1,
@@ -581,6 +581,13 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ detail: "Credentials saved successfully." });
   }),
 
+  // Status PATCH: body from be-suqo BYOP_PAYMENT_METHOD_STATUS_DOCS (the method's row); not captured yet.
+  http.patch(`${SANDBOX_BASE_URL}/api/v1/byop/payment-methods/:id/`, async ({ request }) => {
+    await capture(request);
+    const body = (await request.clone().json()) as Record<string, unknown>;
+    return HttpResponse.json({ ...mockPaymentMethod, is_active: body.is_active });
+  }),
+
   http.patch(`${SANDBOX_BASE_URL}/api/v1/byop/fees/:id/`, async ({ request }) => {
     await capture(request);
     const body = (await request.clone().json()) as Record<string, unknown>;
@@ -616,12 +623,12 @@ export const handlers: HttpHandler[] = [
 
   http.get(`${SANDBOX_BASE_URL}/api/v1/configurations/notifications/`, async ({ request }) => {
     await capture(request);
-    return HttpResponse.json({ buyer_email_notifications_enabled: true, buyer_sms_notifications_enabled: true });
+    return HttpResponse.json({ buyer_email_notifications_enabled: true });
   }),
 
   http.patch(`${SANDBOX_BASE_URL}/api/v1/configurations/notifications/`, async ({ request }) => {
     await capture(request);
-    return HttpResponse.json({ buyer_email_notifications_enabled: true, buyer_sms_notifications_enabled: false });
+    return HttpResponse.json({ buyer_email_notifications_enabled: false });
   }),
 ];
 

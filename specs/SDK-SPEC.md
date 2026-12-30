@@ -28,7 +28,7 @@ The SDK wraps exactly the documented API surface:
 | Webhooks         | `verify` (local, no HTTP); `list`, `create`, `retrieve`, `replace`, `update`, `delete`, `retrieveSecret`, `testDelivery` | Specified       |
 | Payouts          | `create`, `list`, `retrieve`                                                                        | Specified       |
 | Bank accounts    | `list`, `create`, `retrieve`, `update`, `delete`, `sendOtp`                                         | Specified       |
-| BYOP             | `listPaymentMethods`, `replaceCredentials`, `updateProcessingFee`                                                | Specified       |
+| BYOP             | `listPaymentMethods`, `updatePaymentMethod`, `replaceCredentials`, `updateProcessingFee`                         | Specified       |
 | Sub-sellers      | `list`, `autoPaging`, `register`, `requestConsent`, `verifyConsent`, `resubmitKyc`, `retrieveMdr`, `updateMdr`; `client.withAccount(id)` | Specified       |
 | Fee invoices     | `list`, `autoPaging`                                                                                | Specified       |
 | Notification settings | `retrieve`, `update` (on a `withAccount()` client only)                                      | Specified       |
@@ -114,7 +114,7 @@ client.checkoutSessions.create({ items, returnUrl, customerId? })
                                               reason, proration, planSwitch }
                     (recommended way to collect payment; 1-10 items; rate-limited, §10)
 client.checkoutSessions.retrieve(id)
-                 -> CheckoutSession   (open sessions only; 404 once paid/expired)
+                 -> CheckoutSession   (open sessions only; 404 once paid/expired, rawBody.code says which)
 
 client.subscriptions.list({ page?, pageSize? })
                  -> paginated Subscription list + status counts
@@ -186,6 +186,10 @@ client.bankAccounts.update(id, { code, bankName?, accountName?, accountNumber?, 
 client.bankAccounts.delete(id)        (204, resolves void)
 client.byop.listPaymentMethods()
                  -> PaymentMethod[]   (unpaginated; hidden methods included)
+client.byop.updatePaymentMethod(paymentMethodId, { isActive })
+                 -> PaymentMethod   (PATCH; turns the method on or off at checkout;
+                                     keeps its order; refused until credentials are
+                                     saved, or when it would leave no method on)
 client.byop.replaceCredentials(paymentMethodId, credentials)
                  -> void   (PATCH; replaces the full set; keys sent snake_case;
                             credentials carry paymentType, never sent;
@@ -215,14 +219,15 @@ client.subSellers.retrieveMdr(subSellerId)
                  -> SubSellerMdr { mdrType, mdrValue }   (GET /sub-sellers/{subSellerId}/mdr/)
 client.subSellers.updateMdr(subSellerId, { mdrType?, mdrValue? })
                  -> SubSellerMdr   (PATCH /sub-sellers/{subSellerId}/mdr/, partial; at least one
-                    field; both null clears; type must match SUQO's fee type)
+                    field; both null clears)
 client.feeInvoices.list({ page?, pageSize? }) / .autoPaging()
-                 -> paginated FeeInvoice list (yours and SUQO's on your sub-seller links;
+                 -> paginated FeeInvoice list (GET /fees/invoices/; yours and SUQO's on your sub-seller links;
                     refused with Suqo-Account)
 client.withAccount(id).notificationSettings.retrieve()
-                 -> NotificationSettings { buyerEmailNotificationsEnabled, buyerSmsNotificationsEnabled }
+                 -> NotificationSettings { buyerEmailNotificationsEnabled } (buyerSmsNotificationsEnabled is
+                    deprecated: the API dropped it, so it reads undefined)
 client.withAccount(id).notificationSettings.update(params)
-                 -> NotificationSettings   (PATCH; either switch, or both)
+                 -> NotificationSettings   (PATCH; sending the SMS switch does nothing and warns once)
 ```
 
 - **Acting as a sub-seller.** `Suqo-Account` is sent only from a `withAccount()`
@@ -233,7 +238,7 @@ client.withAccount(id).notificationSettings.update(params)
   throws `SuqoConfigError` on a client without an account.
 
 - **BYOP needs the account switched on by Suqo.** Until then every `byop`
-  write (`replaceCredentials`, `updateProcessingFee`) answers `403` `detail: "Your own
+  write (`updatePaymentMethod`, `replaceCredentials`, `updateProcessingFee`) answers `403` `detail: "Your own
   payment account isn't enabled."` → `PermissionDeniedError`.
   `listPaymentMethods` is not gated on BYOP (its 403 is only the usual KYC /
   key refusal). `replaceCredentials` is named for what it does (replace the
@@ -405,7 +410,7 @@ under `data`); the helper verifies signatures for it but callers should not use
 it to exercise payload parsing.
 
 **Checkout events (changed in 2.0.0).** `checkout.succeeded` and
-`checkout.failed` are sent once per checkout session, not once per
+`checkout.failed` report the whole checkout session, not one
 subscription: `{ event, session_id, amount, status, line_items }`. `session_id`
 is the `cks_…` returned as `publicId` when the session was opened; `amount` is
 the session total. Each entry in `line_items` carries `name`, `amount`,
@@ -414,8 +419,11 @@ the session total. Each entry in `line_items` carries `name`, `amount`,
 catalogue item adds `image_urls`, a partner-priced one `plan_name`. There is no
 top-level `subscription_id`. Every line item — catalogue or partner-priced, new
 purchase or renewal, on `checkout.succeeded` and `checkout.failed` — carries its
-own `subscription_id`; grant access by it. On `checkout.failed` it is a placeholder
-subscription that never activates. Payments made before the API added the field
+own `subscription_id`; grant access by it. On `checkout.failed` it is an unpaid
+subscription, which a retry by the same buyer usually reuses. `checkout.succeeded`
+is sent once per session; `checkout.failed` once per failed payment attempt. The
+buyer can retry the session until it expires, so `checkout.succeeded` may follow a
+`checkout.failed` with the same `session_id`, never the other way round. Payments made before the API added the field
 lack it. Payments taken through the
 legacy `subscriptions.create` report through the same payload.
 
@@ -436,8 +444,9 @@ host application.
 ## 10. Rate limiting
 
 Rate limiting is enforced on `POST /checkout-sessions/`
-(`checkoutSessions.create`), 20 sessions a minute per account, on the two
-BYOP writes (`byop.replaceCredentials`, `byop.updateProcessingFee`; limit not published),
+(`checkoutSessions.create`), 20 sessions a minute per account, on the three
+BYOP writes (`byop.updatePaymentMethod`, `byop.replaceCredentials`, `byop.updateProcessingFee`; one
+shared limit, 10 a minute per account by default, be-suqo `THROTTLE_RATE_BYOP`),
 on `subSellers.register`, `requestConsent` and `resubmitKyc` (one shared limit,
 10 an hour per account by default), on `subSellers.verifyConsent` (20 an hour
 per account by default, be-suqo `THROTTLE_RATE_SUB_SELLER_CONSENT`), on `webhooks.testDelivery` (10 a minute per account by default),

@@ -59,11 +59,11 @@ describe("FeeInvoicesResource", () => {
     vi.unstubAllGlobals();
   });
 
-  it("list() GETs /api/v1/fee-invoices/ with page params", async () => {
+  it("list() GETs /api/v1/fees/invoices/ with page params", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ count: 1, next: null, previous: null, results: [wireInvoice] }));
     const page = await feeInvoices().list({ page: 2, pageSize: 50 });
     expect([vi.mocked(fetch).mock.calls[0]![0], page.count]).toEqual([
-      "https://test-be.suqo.ai/api/v1/fee-invoices/?page=2&page_size=50",
+      "https://test-be.suqo.ai/api/v1/fees/invoices/?page=2&page_size=50",
       1,
     ]);
   });
@@ -71,7 +71,7 @@ describe("FeeInvoicesResource", () => {
   it("autoPaging() follows next across pages", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(
-        jsonResponse({ count: 2, next: "https://test-be.suqo.ai/api/v1/fee-invoices/?page=2", previous: null, results: [wireInvoice] }),
+        jsonResponse({ count: 2, next: "https://test-be.suqo.ai/api/v1/fees/invoices/?page=2", previous: null, results: [wireInvoice] }),
       )
       .mockResolvedValueOnce(
         jsonResponse({ count: 2, next: null, previous: null, results: [{ ...wireInvoice, number: "SQ-FI-000124" }] }),

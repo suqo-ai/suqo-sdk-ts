@@ -104,8 +104,8 @@ describe("contract: response decoding", () => {
   it("subscriptions.changePreview() decodes PlanChangeQuote, a numeric daily rate as a string and no checkout as null", async () => {
     const quote = await client().subscriptions.changePreview("30b0af58-c8bc-4f79-9917-51208b73a0ed", { pbpId: "pbp_1" });
     expect(quote).toEqual({
-      currentPlan: { pbpId: "pbp_1fdc8d72f", name: "Basic", price: 999, intervalType: "month", intervalCount: 1 },
-      newPlan: { pbpId: "pbp_7a2e4c91b", name: "Pro", price: 1999, intervalType: "month", intervalCount: 1 },
+      currentPlan: { pbpId: "pbp_1fdc8d72f", name: "Gym Membership", type: "tiered", planName: "Basic", price: 999, intervalType: "month", intervalCount: 1 },
+      newPlan: { pbpId: "pbp_7a2e4c91b", name: "Gym Membership", type: "tiered", planName: "Pro", price: 1999, intervalType: "month", intervalCount: 1 },
       type: "upgrade",
       basis: "last_payment",
       currentDailyRate: "33.3333",
@@ -136,10 +136,10 @@ describe("contract: response decoding", () => {
 
   it("subscriptions.change() decodes the session's reason, proration and planSwitch", async () => {
     const result = await client().subscriptions.change("30b0af58-c8bc-4f79-9917-51208b73a0ed", { pbpId: "pbp_1" });
-    expect([result.reason, result.proration?.creditAdded, result.planSwitch?.newPlan.pbpId]).toEqual([
+    expect([result.reason, result.proration?.creditAdded, result.planSwitch?.newPlan.planName]).toEqual([
       "plan_change",
       "0.00",
-      "pbp_7a2e4c91b",
+      "Pro",
     ]);
   });
 
@@ -313,6 +313,12 @@ describe("contract: response decoding", () => {
     ).resolves.toBeUndefined();
   });
 
+  it("byop.updatePaymentMethod() decodes the method's row in camelCase", async () => {
+    const pm = await client().byop.updatePaymentMethod(mockPaymentMethod.payment_type_id, { isActive: true });
+    expect(pm).toMatchObject({ paymentTypeId: mockPaymentMethod.payment_type_id, isActive: true });
+    expect(pm).not.toHaveProperty("is_active");
+  });
+
   it("decimal-shaped fields (price, total_subscribers) stay strings end to end, never coerced to number", async () => {
     const page = await client().products.list();
     const price = page.results[0]?.plan[0]?.billingPeriods[0]?.price;
@@ -351,9 +357,9 @@ describe("contract: response decoding", () => {
     });
   });
 
-  it("notificationSettings.update() decodes camelCase switches", async () => {
+  it("notificationSettings.update() decodes the camelCase switch", async () => {
     await expect(
-      client().withAccount("usr_Contract01AbCdEf").notificationSettings.update({ buyerSmsNotificationsEnabled: false }),
-    ).resolves.toEqual({ buyerEmailNotificationsEnabled: true, buyerSmsNotificationsEnabled: false });
+      client().withAccount("usr_Contract01AbCdEf").notificationSettings.update({ buyerEmailNotificationsEnabled: false }),
+    ).resolves.toEqual({ buyerEmailNotificationsEnabled: false });
   });
 });

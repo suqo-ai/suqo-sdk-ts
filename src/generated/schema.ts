@@ -227,7 +227,7 @@ export interface paths {
         put?: never;
         /**
          * Open a checkout session
-         * @description Opens a session for one to ten items and returns a URL for the buyer to pay, valid for about 30 minutes. Each item is either a catalogue item (`pbp_id` alone) or a partner-priced item (`name`, `amount`, `interval_type`, `interval_count` together) — never a mix. Prices are snapshotted at creation. If two items resolve to the same product, only the last is kept, silently. With `customer_id`, the buyer goes straight to payment; without it, they enter their full name, email, phone and address at checkout. The outcome arrives on `checkout.succeeded` / `checkout.failed`, keyed by `session_id` (this `public_id`).
+         * @description Opens a session for one to ten items and returns a URL for the buyer to pay, valid for about 30 minutes. Each item is either a catalogue item (`pbp_id` alone) or a partner-priced item (`name`, `amount`, `interval_type`, `interval_count` together) — never a mix. Prices are snapshotted at creation. If two items resolve to the same product, only the last is kept, silently. With `customer_id`, the buyer goes straight to payment; without it, they enter their full name, email, phone and address at checkout. The outcome arrives on `checkout.succeeded` / `checkout.failed`, keyed by `session_id` (this `public_id`). Until the session is paid or expires the buyer can pay again after a failed attempt, also on another gateway, so `checkout.failed` reports one attempt and `checkout.succeeded` may still follow (be-suqo #1787).
          *     The one rate-limited endpoint: 20 sessions a minute per account.
          *     NOTE (write op): not auto-retryable until idempotency ships.
          */
@@ -247,7 +247,7 @@ export interface paths {
         };
         /**
          * Retrieve a checkout session
-         * @description Reads one of your own OPEN sessions. Once paid or past `expires_at` it answers 404, as does an unknown id or another account's. Shape confirmed against a captured response (2026-10-05): `line_items` is an array and `is_expired` a boolean (Swagger says object and string).
+         * @description Reads one of your own OPEN sessions. Once paid or past `expires_at` it answers 404, as does an unknown id or another account's; the 404's `code` says which. Starting a payment doesn't close it (be-suqo #1787). Shape confirmed against a captured response (2026-10-05): `line_items` is an array and `is_expired` a boolean (Swagger says object and string).
          */
         get: operations["retrieveCheckoutSession"];
         put?: never;
@@ -368,7 +368,7 @@ export interface paths {
         };
         /**
          * List payment methods
-         * @description The account's payment methods, hidden ones included (`is_active=false`). Not paginated. A method's `payment_type_id` is the id the credentials and fee routes take. Show, hide and reorder stay on the dashboard. Not gated on BYOP: an account not on BYOP still gets its list (captured 2026-11-20 on test-dev; only the credentials and fee writes answer `ByopForbidden`).
+         * @description The account's payment methods, hidden ones included (`is_active=false`). Not paginated. A method's `payment_type_id` is the id the credentials, fee and status routes take. Reorder stays on the dashboard. Not gated on BYOP: an account not on BYOP still gets its list (captured 2026-11-20 on test-dev; only the credentials, fee and status writes answer `ByopForbidden`).
          */
         get: operations["listByopPaymentMethods"];
         put?: never;
@@ -420,6 +420,27 @@ export interface paths {
          *     NOTE (write op): not auto-retryable until idempotency ships.
          */
         patch: operations["updateByopProcessingFee"];
+        trace?: never;
+    };
+    "/api/v1/byop/payment-methods/{payment_method_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Turn a payment method on or off
+         * @description Turns one payment method on (`is_active=true`) or off (`is_active=false`) at checkout. The method keeps its `order`; reorder stays on the dashboard. A method can't be turned on until its credentials are saved, and at least one method must stay on once the account has a verified one. Returns the method's row, same shape as `listByopPaymentMethods`. Same throttle scope as the other BYOP writes (`byop`, 10 a minute by default, `THROTTLE_RATE_BYOP`). Swagger's operationId is `byop_payment-methods_partial_update` (be-suqo `ExternalBYOPPaymentMethodStatusView`, `BYOP_PAYMENT_METHOD_STATUS_DOCS`). An unknown id is a 404 whatever the body.
+         *     NOTE (write op): not auto-retryable until idempotency ships.
+         */
+        patch: operations["updateByopPaymentMethod"];
         trace?: never;
     };
     "/api/v1/customers/": {
@@ -704,13 +725,13 @@ export interface paths {
         head?: never;
         /**
          * Set a sub-seller's MDR
-         * @description Sets or clears (both null) your MDR on one active sub-seller's BYOP payments. A partial update: only the fields you send change, and the result must still have both set or both null. PUT is not allowed (`http_method_names`). A change applies to later payments; fees already recorded keep their MDR. Refused with the `Suqo-Account` header; needs your own KYC verified. Swagger operationId `sub-sellers_mdr_partial_update`.
+         * @description Sets or clears (both null) your MDR on one active sub-seller's BYOP payments. A partial update: only the fields you send change, and the result must still have both set or both null. PUT is not allowed (`http_method_names`). A change applies to later payments; fees already recorded keep their MDR. The value isn't converted when only the type changes, so send both. Refused with the `Suqo-Account` header; needs your own KYC verified. Swagger operationId `sub-sellers_mdr_partial_update`.
          *     NOTE (write op): not auto-retried by the SDK.
          */
         patch: operations["updateSubSellerMdr"];
         trace?: never;
     };
-    "/api/v1/fee-invoices/": {
+    "/api/v1/fees/invoices/": {
         parameters: {
             query?: never;
             header?: never;
@@ -719,7 +740,8 @@ export interface paths {
         };
         /**
          * List fee invoices
-         * @description Fee invoices you issued for your MDR, plus SUQO's on your sub-seller links, newest period first. Paginated. Refused with the `Suqo-Account` header; needs your own KYC verified. be-suqo ExternalFeeInvoiceListView (#1725), no Swagger docs of its own.
+         * @description Fee invoices you issued (SUQO's platform fee plus your MDR), plus SUQO's on your sub-seller links, newest period first. Paginated. Refused with the `Suqo-Account` header; needs your own KYC verified. be-suqo ExternalFeeInvoiceListView (#1725), no Swagger docs of its own.
+         *     NOTE: `/api/v1/fee-invoices/` until be-suqo #1761 moved it, same contract. SDK 2.5.0 calls the old path, which now answers 404.
          */
         get: operations["listFeeInvoices"];
         put?: never;
@@ -742,7 +764,8 @@ export interface paths {
         };
         /**
          * Retrieve notification settings
-         * @description Your buyer email/SMS override for the sub-seller selected by `Suqo-Account`; both on until turned off. Governs only your own sales of that business. Without the header: 400. Swagger operationId `configurations_notifications_read`.
+         * @description Your buyer email override for the sub-seller selected by `Suqo-Account`; on until turned off. Governs only your own sales of that business. Without the header: 400. Swagger operationId `configurations_notifications_read`.
+         *     NOTE: be-suqo #1761 removed `buyer_sms_notifications_enabled` from this route: GET and PATCH no longer return it, and a PATCH that sends it is accepted but changes nothing. The SDK deprecates the field and removes it at the next major (specs/versioning.md).
          */
         get: operations["retrieveNotificationSettings"];
         put?: never;
@@ -752,7 +775,7 @@ export interface paths {
         head?: never;
         /**
          * Update notification settings
-         * @description Changes either switch, or both, for the sub-seller selected by `Suqo-Account`. Without the header: 400. Swagger operationId `configurations_notifications_partial_update`.
+         * @description Changes the buyer email switch for the sub-seller selected by `Suqo-Account`. Without the header: 400. Swagger operationId `configurations_notifications_partial_update`.
          *     NOTE (write op): not auto-retried by the SDK.
          */
         patch: operations["updateNotificationSettings"];
@@ -1060,7 +1083,7 @@ export interface components {
             /** @description Existing billing period to charge. */
             pbp_id: string;
         };
-        /** @description A partner-priced item. `amount` must already include any discount — the docs state there is no separate discount field (Swagger lists an optional `discount_amount`; not exposed by the SDK pending confirmation). */
+        /** @description A partner-priced item. `amount` must already include any discount — the docs state there is no separate discount field (Swagger lists an optional `discount_amount`, which can't be negative and must leave at least NPR 50 after it comes off `amount`; not exposed by the SDK pending confirmation). */
         PartnerPricedItemInput: {
             name: string;
             /** @description Decimal string. */
@@ -1112,7 +1135,15 @@ export interface components {
         PlanSwitchPlan: {
             /** @description Null for an inline price. */
             pbp_id?: string | null;
+            /** @description The product's name. */
             name?: string | null;
+            /**
+             * @description The product's type. Null for an inline price. Added by be-suqo #1786; a plan-change session opened before it lacks the key.
+             * @enum {string|null}
+             */
+            type?: "simple" | "tiered" | null;
+            /** @description The plan's name. Set only on a `tiered` product. Added with `type`. */
+            plan_name?: string | null;
             /** @description One period at checkout today, whole NPR: offer applied, VAT included. Swagger says integer; be-suqo subscriber/services/ plan_change.plan_summary sends null when the subscription's metadata can't be priced. */
             price?: number | null;
             interval_type?: string;
@@ -1162,7 +1193,7 @@ export interface components {
             plan_name?: string | null;
             /**
              * Format: uuid
-             * @description The subscription this line pays for, on every item (new purchase or renewal). Missing from Swagger; confirmed by backend (2026-11-20).
+             * @description The subscription this line pays for, on a renewal or plan-change item. Absent on a new purchase, even once the buyer has started paying (be-suqo CheckoutSessionDetailSerializer, #1787); the `checkout.*` webhooks carry it on every item. Missing from Swagger.
              */
             subscription_id?: string;
             /**
@@ -1316,7 +1347,7 @@ export interface components {
             company_id: string;
             /**
              * Format: uuid
-             * @description The id the BYOP credentials and fee routes take.
+             * @description The id the BYOP credentials, fee and status routes take.
              */
             payment_type_id: string;
             /** @description Gateway, e.g. "esewa", "khalti", "nps", "connectips", "fonepay-checkout" (captured 2026-11-20; Swagger's credential list says "fonepay", an internal name — backend confirmed "fonepay-checkout" is correct). */
@@ -1324,7 +1355,7 @@ export interface components {
             alias?: string | null;
             logo?: string | null;
             order: number;
-            /** @description false when hidden. */
+            /** @description false when turned off (hidden at checkout). */
             is_active: boolean;
             /** @description Gateway commission in percent (decimal string). On BYOP, your own `processing_fee` ("0.00" when unset); null for Khalti/NPS and cash, and may be null off BYOP (captured for Suqo's own `suqo_uat`). */
             fee?: string | null;
@@ -1342,6 +1373,10 @@ export interface components {
          */
         ByopCredentials: {
             [key: string]: string | boolean;
+        };
+        UpdateByopPaymentMethodRequest: {
+            /** @description true turns the method on at checkout, false turns it off. */
+            is_active: boolean;
         };
         UpdateByopFeeRequest: {
             /**
@@ -1459,7 +1494,7 @@ export interface components {
         /** @description The parent's MDR on one sub-seller's BYOP payments. Both null = no MDR. be-suqo ExternalTenantMdrSerializer (stored as company.Tenant cut_type/cut_value). */
         SubSellerMdr: {
             /**
-             * @description `FeeType`; same type as the sub-seller's SUQO fee.
+             * @description `FeeType`; whatever type the sub-seller's SUQO fee is.
              * @enum {string|null}
              */
             mdr_type?: "percent" | "fixed" | null;
@@ -1469,20 +1504,20 @@ export interface components {
              */
             mdr_value?: string | null;
         };
-        /** @description Partial update (PATCH): send either field or both. The saved result must have both set, or both null (no MDR). `mdr_type` must match the SUQO platform fee type on that sub-seller (Tenant.clean); `mdr_value` is 0 or more, and at most 100 for `percent` (DB constraints, reported under `non_field_errors`). */
+        /** @description Partial update (PATCH): send either field or both. The saved result must have both set, or both null (no MDR). `mdr_type` can be either, whatever type SUQO's platform fee is (be-suqo b5e481e); `mdr_value` is 0 or more, and at most 100 for `percent` (DB constraints, reported under `non_field_errors`). */
         UpdateSubSellerMdrRequest: {
             /** @enum {string|null} */
             mdr_type?: "percent" | "fixed" | null;
             /** Format: decimal */
             mdr_value?: string | null;
         };
-        /** @description be-suqo ExternalFeeInvoiceSerializer (company.FeeInvoice). */
+        /** @description be-suqo ExternalFeeInvoiceSerializer (company.FeeInvoice). It also returns `pay_url`, not exposed by the SDK yet. */
         FeeInvoice: {
             /** @example SQ-FI-000123 */
             number?: string;
             /** @description The issuing parent's `usr_…`, or `suqo`. */
             issuer?: string;
-            /** @description The sub-seller that owes it, `usr_…`. */
+            /** @description The account that owes it, `usr_…`: the sub-seller, or the parent for SUQO's invoice on fees the parent collects. */
             payer?: string;
             /**
              * Format: date
@@ -1610,11 +1645,18 @@ export interface components {
         };
         NotificationSettings: {
             buyer_email_notifications_enabled: boolean;
-            buyer_sms_notifications_enabled: boolean;
+            /**
+             * @deprecated
+             * @description No longer returned (be-suqo
+             */
+            buyer_sms_notifications_enabled?: boolean;
         };
-        /** @description Either switch, or both. */
         UpdateNotificationSettingsRequest: {
             buyer_email_notifications_enabled?: boolean;
+            /**
+             * @deprecated
+             * @description Ignored by the API (be-suqo
+             */
             buyer_sms_notifications_enabled?: boolean;
         };
     };
@@ -2250,7 +2292,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description No open session with this id. `return_url` is the session's own when it exists but is paid or expired, blank otherwise. */
+            /** @description No open session with this id. `return_url` is the session's own when it exists but is paid or expired, blank otherwise. The SDK throws `NotFoundError` and leaves this body, wire names included, in `rawBody`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2258,6 +2300,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         detail?: string;
+                        /**
+                         * @description `already_paid`: the session was paid. `expired`: past `expires_at` with no payment recorded yet; becomes `already_paid` if one is confirmed late. `not_found`: unknown, or not a session of yours.
+                         * @enum {string}
+                         */
+                        code?: "already_paid" | "expired" | "not_found";
+                        /**
+                         * Format: date-time
+                         * @description When the session was paid; null for the other codes.
+                         */
+                        completed_at?: string | null;
                         return_url?: string;
                     };
                 };
@@ -2619,6 +2671,53 @@ export interface operations {
                      * @example {
                      *       "processing_fee": [
                      *         "This gateway reports its own fee on each payment."
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["ByopForbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    updateByopPaymentMethod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A payment method's `payment_type_id` from the BYOP payment-method list. */
+                payment_method_id: components["parameters"]["PaymentMethodId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateByopPaymentMethodRequest"];
+            };
+        };
+        responses: {
+            /** @description Payment method updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethod"];
+                };
+            };
+            /** @description `is_active` missing or not a boolean; turned on before credentials are saved ("Configure <gateway> before turning it on."), or for a method that can't be BYOP ("<gateway> isn't available with your own payment account."); or turned off when it would leave no method on ("At least one payment method must stay active."). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "is_active": [
+                     *         "Configure eSewa before turning it on."
                      *       ]
                      *     }
                      */
@@ -3319,7 +3418,7 @@ export interface operations {
                     "application/json": components["schemas"]["SubSellerMdr"];
                 };
             };
-            /** @description `mdr_type` does not match the SUQO fee type (keyed `mdr_type`), a negative `mdr_value` (keyed `mdr_value`), or only one of the two set, or a percent over 100 (keyed `non_field_errors`). */
+            /** @description A negative `mdr_value` (keyed `mdr_value`), an unknown `mdr_type` (keyed `mdr_type`), or only one of the two set, or a percent over 100 (keyed `non_field_errors`). */
             400: {
                 headers: {
                     [name: string]: unknown;

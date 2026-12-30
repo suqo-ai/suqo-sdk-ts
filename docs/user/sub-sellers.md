@@ -121,23 +121,24 @@ await suqo.subSellers.resubmitKyc(subSeller.id, {
 
 ## Buyer notifications for a sub-seller
 
-By default SUQO emails and texts buyers about the sales you make for a sub-seller. You can turn either channel off, per sub-seller, through a `withAccount()` client:
+By default SUQO emails buyers about the sales you make for a sub-seller. You can turn those emails off, per sub-seller, through a `withAccount()` client:
 
 ```ts
 const shop = suqo.withAccount(subSeller.id);
 await shop.notificationSettings.retrieve();
-// { buyerEmailNotificationsEnabled: true, buyerSmsNotificationsEnabled: true }
-await shop.notificationSettings.update({ buyerSmsNotificationsEnabled: false });
+// { buyerEmailNotificationsEnabled: true }
+await shop.notificationSettings.update({ buyerEmailNotificationsEnabled: false });
 ```
 
 - **Only your own sales.** The setting covers only the sales you make for that business. The business's own dashboard switches still cover its direct sales.
-- **Both channels start on.** They stay on until you turn one off.
+- **On by default.** Buyer emails stay on until you turn them off.
+- **The SMS switch is deprecated.** The API no longer has it, so `buyerSmsNotificationsEnabled` reads `undefined`, and sending it to `update()` changes nothing and logs a warning once. It will be removed in the next major version.
 - **Needs an account.** On a client without one, both methods throw `SuqoConfigError`.
 - **Needs the sub-seller's KYC.** If the sub-seller isn't KYC-verified, both methods throw `KycRequiredError`.
 
 ## Your MDR and fee invoices
 
-You can set an MDR (merchant discount rate) on a sub-seller's BYOP payments made through your account, on top of SUQO's platform fee. SUQO invoices it to the sub-seller monthly on your behalf.
+You can set an MDR (merchant discount rate) on a sub-seller's BYOP payments made through your account, on top of SUQO's platform fee. The sub-seller then pays you both, on one monthly invoice, and you pay SUQO the platform fee.
 
 ```ts
 await suqo.subSellers.updateMdr(subSeller.id, { mdrType: "percent", mdrValue: "2.50" });
@@ -146,14 +147,14 @@ await suqo.subSellers.updateMdr(subSeller.id, { mdrType: null, mdrValue: null })
 
 for await (const invoice of suqo.feeInvoices.autoPaging()) {
   invoice.number;  // "SQ-FI-000123"
-  invoice.issuer;  // your own usr_… id for your MDR, or "suqo"
-  invoice.payer;   // the sub-seller's usr_… id
+  invoice.issuer;  // your own usr_… id, or "suqo"
+  invoice.payer;   // the sub-seller's usr_… id, or yours on SUQO's invoice to you
   invoice.status;  // "open" | "paid"
 }
 ```
 
-- **Same type as SUQO's fee.** `mdrType` is `percent` or `fixed` (NPR per payment) and must match the type of SUQO's platform fee on that sub-seller; otherwise `ValidationError` with `fieldErrors.mdr_type`.
+- **Percent or fixed.** `mdrType` is `percent` or `fixed` (NPR per payment), whatever type SUQO's platform fee is. To change the type, send `mdrValue` too: the saved value isn't converted.
 - **Both or neither.** `updateMdr()` is a partial update (`PATCH`): it sends only the fields you pass, so you can change just `mdrValue` once a type is set. The saved MDR must have both set, or both `null`. Leaving only one set, or a percent over 100, is a `ValidationError` under `fieldErrors.non_field_errors`; a negative value is `fieldErrors.mdr_value`. Passing neither throws `SuqoConfigError`. `mdrValue` is a decimal string.
 - **Later payments only.** A change applies to payments made after it; fees already recorded keep the MDR they were taken with.
-- **Invoices.** `feeInvoices.list()` returns the invoices you issued for your MDR and SUQO's own on your sub-seller links, newest period first. Amounts are decimal strings with three places; `period` is the first day of the month the fees were taken in. Follow them with the `invoice.issued` and `invoice.paid` [webhooks](webhooks.md#event-payloads).
+- **Invoices.** `feeInvoices.list()` returns the invoices you issued and SUQO's own on your sub-seller links, newest period first. Yours cover the platform fee plus your MDR; SUQO's for those same payments is the platform fee, and you are its `payer`. Payments with no MDR stay between SUQO and the sub-seller. Amounts are decimal strings with three places; `period` is the first day of the month the fees were taken in. Follow them with the `invoice.issued` and `invoice.paid` [webhooks](webhooks.md#event-payloads).
 - **Your own account only.** Like the other `subSellers` methods, these and `feeInvoices` throw `SuqoConfigError` on a `withAccount()` client (the API refuses the `Suqo-Account` header), and need your own KYC verified (`KycRequiredError`). A sub-seller listing with its own key gets an empty list: only the parent can list these invoices today.

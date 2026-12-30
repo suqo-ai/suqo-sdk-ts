@@ -276,9 +276,9 @@ export class SubSellersResource {
   /**
    * Sets your MDR on one sub-seller's BYOP payments, or clears it with both fields `null`. A
    * partial update (`PATCH`): only the fields you pass are sent, and the saved MDR must end up with
-   * both set or both `null`. The type must match SUQO's platform fee type on that sub-seller
-   * (`fieldErrors.mdr_type`); a negative value is `fieldErrors.mdr_value`; a lone type or value or
-   * a percent over 100 is a `ValidationError` with `fieldErrors.non_field_errors`. A change applies
+   * both set or both `null`. Send both to change the type: the value isn't converted. A negative
+   * value is a `ValidationError` with `fieldErrors.mdr_value`; a lone type or value, or a percent
+   * over 100, is one with `fieldErrors.non_field_errors`. A change applies
    * to later payments only. Not auto-retryable (SDK-SPEC.md §8, §12).
    */
   async updateMdr(subSellerId: string, params: UpdateSubSellerMdrParams): Promise<SubSellerMdr> {

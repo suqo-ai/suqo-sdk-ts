@@ -49,6 +49,7 @@ switch (event.event) {
     // event.amount — the session total, a decimal string, e.g. "500.00" — never coerced to a number
     break;
   case 'checkout.failed':
+    // one attempt failed; the buyer can still retry, so don't treat the session as lost
     break;
   case 'subscription.status_changed':
     // event.previous_status / event.current_status — snake_case, not previousStatus/currentStatus (see below)
@@ -67,16 +68,16 @@ The event shapes:
 | `api_key.created` / `api_key.expired` / `api_key.expiring_soon` | `api_key_id`, `name`, `masked_key`, `expires_at` (`null` if the key never expires), `created_at` |
 | `api_key.deleted` | The same, plus `deleted_at` |
 | `kyc.status_changed` | `account_id`, `previous_status`, `current_status`, `rejection_reason` (`null` unless rejected), `changed_at`, `delivery_id`. See [sub-sellers](sub-sellers.md#kyc). |
-| `subscription.plan_changed` | `subscription_id`, `previous_plan`, `new_plan` (each `pbp_id`, `name`, `price`, `interval_type`, `interval_count`), `source` (`prorate_immediately` or `next_billing_date`), `effective_date` (when it actually switched; a paid upgrade's payment time), `credit_added`, `credit_balance` (decimal strings), `new_expiry_date`. Sent on every switch. At-least-once: key on `subscription_id` + `effective_date`. See [subscriptions](subscriptions.md#changing-the-plan). |
+| `subscription.plan_changed` | `subscription_id`, `previous_plan`, `new_plan` (each `pbp_id`, `name` (the product's), `type` (`simple`/`tiered`), `plan_name` (tiered products only), `price`, `interval_type`, `interval_count`), `source` (`prorate_immediately` or `next_billing_date`), `effective_date` (when it actually switched; a paid upgrade's payment time), `credit_added`, `credit_balance` (decimal strings), `new_expiry_date`. Sent on every switch. At-least-once: key on `subscription_id` + `effective_date`. See [subscriptions](subscriptions.md#changing-the-plan). |
 | `subscription.scheduled_change_cancelled` | `subscription_id`, `reason` (`seller_cancelled`, `invalid_target`, `subscription_ended`, `replaced_by_immediate_change`), `pbp_id` or `custom`, `effective_date` (when it would have applied). |
-| `invoice.issued` / `invoice.paid` | `invoice_id` (`SQ-FI-…`), `issuer` (`suqo` or the parent's `usr_…`), `account_id` (who owes it), `period` (`YYYY-MM`), `mode`, `amount`, `paid_amount` (decimal strings), `status` (`open`/`paid`), `paid_at`. Sent to the account that owes it, and for an invoice on a sub-seller link to the parent too. See [sub-sellers](sub-sellers.md#your-mdr-and-fee-invoices). |
-| `invoice.reminder` | `account_id`, `period` (`YYYY-MM`), `days_from_month_end`, `overdue`, `amount_due` (decimal string), `invoice_ids`. Sent to the account that owes the fees only, and only for SUQO's live-mode invoices (never on the sandbox). |
+| `invoice.issued` / `invoice.paid` | `invoice_id` (`SQ-FI-…`), `issuer` (`suqo` or the parent's `usr_…`), `account_id` (who owes it), `period` (`YYYY-MM`), `mode`, `amount`, `paid_amount` (decimal strings), `status` (`open`/`paid`), `paid_at`. Sent to the account that owes it, and for a sub-seller's invoice on your link to you, the parent, too. SUQO's invoice for fees you collect from a sub-seller names you in `account_id` and goes to you only. See [sub-sellers](sub-sellers.md#your-mdr-and-fee-invoices). |
+| `invoice.reminder` | `account_id`, `period` (`YYYY-MM`), `days_from_month_end`, `overdue`, `amount_due` (decimal string), `invoice_ids`. Sent on the 1st, 4th and 8th of the month (`days_from_month_end` is 1, 4 or 8) while SUQO's invoices are unpaid; `overdue` is `false` only on the 1st, when the month's new invoice is among them. Sent to the account that owes the fees only, and only for SUQO's live-mode invoices (never on the sandbox). |
 
 The `subscription.plan_changed`, `subscription.scheduled_change_cancelled` and `invoice.*` types are built from the API's documentation and source; no live delivery has been captured yet.
 
 ### Checkout events — changed in 2.0.0
 
-`checkout.succeeded` and `checkout.failed` now arrive **once per checkout session**, whatever the item count, keyed by `session_id` (the `publicId` from [`checkoutSessions.create()`](checkout-sessions.md)) — not once per subscription keyed by `subscription_id`. Payments taken through the legacy [`subscriptions.create()`](subscriptions.md) report through the same payload.
+`checkout.succeeded` and `checkout.failed` now cover the **whole checkout session**, whatever the item count, keyed by `session_id` (the `publicId` from [`checkoutSessions.create()`](checkout-sessions.md)) — not once per subscription keyed by `subscription_id`. Payments taken through the legacy [`subscriptions.create()`](subscriptions.md) report through the same payload.
 
 ```json
 {
@@ -104,8 +105,8 @@ The `subscription.plan_changed`, `subscription.scheduled_change_cancelled` and `
 
 - **`amount`** is the session total; each line item's `amount` is that item's price. All amounts are decimal strings.
 - **`line_items`** has one entry per item charged, each with `name`, `amount`, `pbp_id`, `currency`, `vat_type`, `vat_percentage`, `discount_amount`, `interval_type` and `interval_count`. A catalogue item also has `image_urls`. A partner-priced item has `pbp_id: null` and a `plan_name`.
-- **`subscription_id`:** every line item carries its own — catalogue or partner-priced, new purchase or renewal, one per item in a multi-item checkout. Grant access by it. On `checkout.failed` it points to a placeholder subscription that never activates (usually reused if the buyer retries). Payments made before the API added the field don't have it.
-- **`checkout.failed`** is final — SUQO retries pending or transient failures internally and only sends it once the outcome is settled. The specific cause isn't in the payload.
+- **`subscription_id`:** every line item carries its own — catalogue or partner-priced, new purchase or renewal, one per item in a multi-item checkout. Grant access by it. On `checkout.failed` it points to a subscription nobody has paid for; a retry by the same buyer usually reuses it, so it can still become active. Payments made before the API added the field don't have it.
+- **`checkout.failed` is not final for the session.** It reports one failed payment attempt. The buyer can pay again until the session expires, also on another gateway, so one `session_id` can get several `checkout.failed` events and then `checkout.succeeded`. Don't release stock or cancel the order on it before the session's `expiresAt`. It's never sent after `checkout.succeeded`, which arrives once per session. The specific cause isn't in the payload.
 
 These shapes match delivery samples captured by the backend team on 2026-11-19. `subscription.renewal_reminder` has no captured sample yet; its type follows the API's source, as Swagger documents no payload for it.
 

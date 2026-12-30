@@ -88,6 +88,7 @@ export {
   type PaymentMethod,
   type ByopCredentials,
   type UpdateByopFeeParams,
+  type UpdateByopPaymentMethodParams,
   type ByopFee,
   type SubSeller,
   type SubSellerKyc,

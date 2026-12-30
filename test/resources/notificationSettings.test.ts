@@ -24,7 +24,7 @@ function lastCall(): { url: string; init: RequestInit } {
   return { url: url as string, init: init as RequestInit };
 }
 
-const wire = { buyer_email_notifications_enabled: true, buyer_sms_notifications_enabled: false };
+const wire = { buyer_email_notifications_enabled: false };
 
 describe("NotificationSettingsResource", () => {
   beforeEach(() => {
@@ -33,6 +33,7 @@ describe("NotificationSettingsResource", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("retrieve() GETs /configurations/notifications/ with the Suqo-Account header", async () => {
@@ -44,28 +45,38 @@ describe("NotificationSettingsResource", () => {
     );
   });
 
-  it("retrieve() maps the switches to camelCase", async () => {
+  it("retrieve() maps the switch to camelCase", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wire));
     await expect(settings().retrieve()).resolves.toEqual({
-      buyerEmailNotificationsEnabled: true,
-      buyerSmsNotificationsEnabled: false,
+      buyerEmailNotificationsEnabled: false,
     });
   });
 
-  it("update() PATCHes only the given switch, snake_case", async () => {
+  it("update() PATCHes the switch in snake_case, without a warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wire));
-    await settings().update({ buyerSmsNotificationsEnabled: false });
+    await settings().update({ buyerEmailNotificationsEnabled: false });
     expect(lastCall().init.method).toBe("PATCH");
     expect(JSON.parse(lastCall().init.body as string)).toEqual({
-      buyer_sms_notifications_enabled: false,
+      buyer_email_notifications_enabled: false,
     });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("update() still sends the deprecated SMS switch, and warns once per process", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(fetch).mockImplementation(async () => jsonResponse(wire));
+    await settings().update({ buyerSmsNotificationsEnabled: false });
+    await settings().update({ buyerSmsNotificationsEnabled: true });
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ buyer_sms_notifications_enabled: true });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toContain("buyerSmsNotificationsEnabled is deprecated");
   });
 
   it("update() resolves the full settings", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(wire));
-    await expect(settings().update({ buyerSmsNotificationsEnabled: false })).resolves.toEqual({
-      buyerEmailNotificationsEnabled: true,
-      buyerSmsNotificationsEnabled: false,
+    await expect(settings().update({ buyerEmailNotificationsEnabled: false })).resolves.toEqual({
+      buyerEmailNotificationsEnabled: false,
     });
   });
 

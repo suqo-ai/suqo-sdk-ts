@@ -84,7 +84,7 @@ function deserializeLineItem(wire: WireCheckoutLineItem): CheckoutLineItem {
     // Each kind carries one of these and not the other, so they stay absent rather than null.
     ...(wire.image_urls !== undefined ? { imageUrls: wire.image_urls } : {}),
     ...(wire.plan_name !== undefined ? { planName: wire.plan_name } : {}),
-    // Every item carries it; absent (not null) only on sessions created before the API added it.
+    // Renewal and plan-change items only; absent (not null) on a new purchase.
     ...(wire.subscription_id !== undefined ? { subscriptionId: wire.subscription_id } : {}),
     // Renewal items with credit only; absent otherwise.
     ...(wire.credit_balance !== undefined ? { creditBalance: String(wire.credit_balance) } : {}),
@@ -166,7 +166,9 @@ export class CheckoutSessionsResource {
 
   /**
    * Reads one of your own open sessions: its line items, customer, seller and expiry. Once paid,
-   * expired, unknown or someone else's, it throws `NotFoundError`.
+   * expired, unknown or someone else's, it throws `NotFoundError`, whose `rawBody.code` says which:
+   * `already_paid` (with `completed_at`), `expired` or `not_found`. `expired` can still become
+   * `already_paid` if a payment is confirmed late.
    */
   async retrieve(id: string): Promise<CheckoutSession> {
     assertPathId(id, "checkoutSessions.retrieve");

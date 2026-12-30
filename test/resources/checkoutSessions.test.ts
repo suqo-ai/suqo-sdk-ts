@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpClient } from "../../src/http/HttpClient.js";
 import { SdkConfig } from "../../src/config/SdkConfig.js";
 import { CheckoutSessionsResource, deserializeCheckoutSession } from "../../src/resources/checkoutSessions.js";
-import { deserializeCheckoutSessionResponse } from "../../src/resources/serialization.js";
+import { deserializeCheckoutSessionResponse, deserializePlanSwitchPlan } from "../../src/resources/serialization.js";
 import { NotFoundError, RateLimitError, SuqoConfigError, ValidationError } from "../../src/errors/SuqoError.js";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -110,6 +110,20 @@ describe("deserializeCheckoutSessionResponse", () => {
       "33.3333",
       null,
     ]);
+  });
+});
+
+describe("deserializePlanSwitchPlan", () => {
+  const wire = { pbp_id: "pbp_1", name: "Gym", price: 1200, interval_type: "month", interval_count: 1 };
+
+  it("maps type and plan_name to type and planName", () => {
+    const plan = deserializePlanSwitchPlan({ ...wire, type: "tiered", plan_name: "Pro" });
+    expect([plan.type, plan.planName]).toEqual(["tiered", "Pro"]);
+  });
+
+  it("decodes both as null when the API doesn't send them (sessions opened before it did)", () => {
+    const plan = deserializePlanSwitchPlan(wire);
+    expect([plan.type, plan.planName]).toEqual([null, null]);
   });
 });
 
@@ -279,18 +293,19 @@ describe("CheckoutSessionsResource", () => {
     expect(session.lineItems).toHaveLength(2);
   });
 
-  it("retrieve() of a paid or expired session throws NotFoundError, with return_url left in rawBody", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(
-      jsonResponse({ detail: "This checkout link is no longer valid.", return_url: "https://partner.example.com/r" }, 404),
-    );
+  it.each([
+    { code: "already_paid", completed_at: "2026-12-29T10:32:00+05:45", return_url: "https://partner.example.com/r" },
+    { code: "expired", completed_at: null, return_url: "https://partner.example.com/r" },
+    { code: "not_found", completed_at: null, return_url: "" },
+  ])("retrieve() of a session that isn't open throws NotFoundError, with the 404 body in rawBody ($code)", async (rest) => {
+    const body = { detail: "This checkout link is no longer valid.", ...rest };
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(body, 404));
 
     const err = await checkoutSessions().retrieve("cks_test0001").catch((e: unknown) => e);
 
     expect(err).toBeInstanceOf(NotFoundError);
-    expect((err as NotFoundError).rawBody).toEqual({
-      detail: "This checkout link is no longer valid.",
-      return_url: "https://partner.example.com/r",
-    });
+    expect((err as NotFoundError).message).toBe("This checkout link is no longer valid.");
+    expect((err as NotFoundError).rawBody).toEqual(body);
   });
 
   it.each(["", ".", ".."])("retrieve(%j) throws SuqoConfigError before any request", async (id) => {

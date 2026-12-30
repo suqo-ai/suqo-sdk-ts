@@ -112,6 +112,8 @@ export function deserializeSubscriptionCustomer(wire: unknown): SubscriptionCust
 export interface WirePlanSwitchPlan {
   pbp_id?: string | null;
   name?: string | null;
+  type?: string | null;
+  plan_name?: string | null;
   price?: number | null;
   interval_type: string;
   interval_count: number;
@@ -149,6 +151,8 @@ export function deserializePlanSwitchPlan(wire: WirePlanSwitchPlan): PlanSwitchP
   return {
     pbpId: wire.pbp_id ?? null,
     name: wire.name ?? null,
+    type: wire.type ?? null,
+    planName: wire.plan_name ?? null,
     price: wire.price ?? null,
     intervalType: wire.interval_type,
     intervalCount: wire.interval_count,

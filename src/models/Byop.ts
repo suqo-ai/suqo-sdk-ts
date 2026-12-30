@@ -1,6 +1,7 @@
 /**
  * BYOP ("bring your own payment") model types (`specs/openapi.yaml` `PaymentMethod` /
- * `ByopFee` / `UpdateByopFeeRequest` — SDK-SPEC.md §5). An account on BYOP collects payments on
+ * `ByopFee` / `UpdateByopFeeRequest` /
+ * `UpdateByopPaymentMethodRequest` — SDK-SPEC.md §5). An account on BYOP collects payments on
  * its own gateway accounts; Suqo switches an account to BYOP, the API can't.
  *
  * @packageDocumentation
@@ -11,7 +12,10 @@ import type { PaymentType } from "./wireEnums.js";
 /** One of the account's payment methods (`openapi.yaml` `PaymentMethod`), hidden ones included. */
 export interface PaymentMethod {
   companyId: string;
-  /** The id `byop.replaceCredentials()` and `byop.updateProcessingFee()` take. A UUID. */
+  /**
+   * The id `byop.replaceCredentials()`, `byop.updateProcessingFee()` and
+   * `byop.updatePaymentMethod()` take. A UUID.
+   */
   paymentTypeId: string;
   /**
    * The gateway, e.g. `"esewa"`, `"khalti"`, `"nps"`, `"connectips"`,
@@ -21,7 +25,7 @@ export interface PaymentMethod {
   alias: string | null;
   logo: string | null;
   order: number;
-  /** `false` when hidden on the dashboard. */
+  /** `false` when turned off (hidden at checkout). Set it with `byop.updatePaymentMethod()`. */
   isActive: boolean;
   /**
    * Gateway commission in percent, a decimal string. On BYOP, your own `processingFee` (`"0.00"`
@@ -98,4 +102,13 @@ export interface UpdateByopFeeParams {
 export interface ByopFee {
   /** As stored, with two decimals — `"1.5"` sent reads back `"1.50"`. */
   processingFee: string | null;
+}
+
+/**
+ * What `byop.updatePaymentMethod(id, params)` accepts (`openapi.yaml`
+ * `UpdateByopPaymentMethodRequest`, renamed).
+ */
+export interface UpdateByopPaymentMethodParams {
+  /** `true` turns the method on at checkout, `false` turns it off. Required. */
+  isActive: boolean;
 }

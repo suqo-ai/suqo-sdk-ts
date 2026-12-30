@@ -1,7 +1,8 @@
 # Rate limiting
 
 > **Status: Live, on a few writes.** The API rate-limits
-> `checkoutSessions.create()`, `subscriptions.renew()`, the BYOP writes,
+> `checkoutSessions.create()`, `subscriptions.renew()`,
+> the BYOP writes,
 > `webhooks.testDelivery()`, the sub-seller writes and the bank-account OTP
 > calls. Every other call is unlimited. See
 > [`SDK-SPEC.md` §10](../../specs/SDK-SPEC.md).
@@ -11,7 +12,7 @@
 | Call | Limit | Over the limit |
 |---|---|---|
 | `checkoutSessions.create()` | 20 sessions a minute, per account | `429` → `RateLimitError` |
-| `byop.replaceCredentials()`, `byop.updateProcessingFee()` | Not published | `429` → `RateLimitError` |
+| `byop.updatePaymentMethod()`, `byop.replaceCredentials()`, `byop.updateProcessingFee()` | 10 a minute combined, per account (backend default `THROTTLE_RATE_BYOP`; Swagger lists the `429` but not the figure) | `429` → `RateLimitError` |
 | `webhooks.testDelivery()` | 10 a minute, per account (default) | `429` → `RateLimitError` |
 | `subSellers.register()`, `subSellers.requestConsent()`, `subSellers.resubmitKyc()` | 10 an hour combined, per account (default) | `429` → `RateLimitError` |
 | `subSellers.verifyConsent()` | 20 an hour, per account (backend default `THROTTLE_RATE_SUB_SELLER_CONSENT`; Swagger lists the `429` but not the figure) | `429` → `RateLimitError` |

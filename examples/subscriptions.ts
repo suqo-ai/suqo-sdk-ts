@@ -24,7 +24,7 @@
  *   SUQO_API_KEY=su_test_key_... npx tsx examples/subscriptions.ts
  */
 import "dotenv/config";
-import { SuqoClient, type CreateSubscriptionResponse } from "@suqo/sdk";
+import { SuqoClient, type CreateSubscriptionResponse, type PlanSwitchPlan } from "@suqo/sdk";
 
 const suqo = new SuqoClient({ apiKey: requireEnv("SUQO_API_KEY") });
 
@@ -83,6 +83,12 @@ export async function resumeSubscription(subscriptionId: string): Promise<void> 
   console.log(result.message);
 }
 
+/** `"Gym Membership (Pro)"` on a tiered product, else just the name. */
+function planLabel(plan: PlanSwitchPlan | null): string {
+  if (!plan) return "custom";
+  return plan.planName ? `${plan.name} (${plan.planName})` : (plan.name ?? "custom");
+}
+
 /**
  * Previews moving a subscription onto another price, then, only when `mode` asks for it, makes the
  * change: `apply` now, or `schedule` for the next billing date. A plan that can't change (same
@@ -93,7 +99,7 @@ export async function changePlan(subscriptionId: string, pbpId: string, mode: st
   const prorationMode = mode === "schedule" ? "next_billing_date" : "prorate_immediately";
   const quote = await suqo.subscriptions.changePreview(subscriptionId, { pbpId, prorationMode });
   console.log(
-    `${quote.type}: ${quote.currentPlan?.name ?? "custom"} → ${quote.newPlan?.name ?? "custom"}, ` +
+    `${quote.type}: ${planLabel(quote.currentPlan)} → ${planLabel(quote.newPlan)}, ` +
       `${quote.amountDue} NPR due, ${quote.daysAdded} day(s) added, new expiry ${quote.newExpiryDate}` +
       (quote.renewalAmount !== null ? `, renews at ${quote.renewalAmount} NPR` : ""),
   );

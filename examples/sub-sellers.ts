@@ -3,8 +3,8 @@
  *
  * Read-only by default: lists your sub-sellers and their KYC status. Set SUQO_SUB_SELLER_ID to act
  * as one — it lists that business's products and reads your buyer-notification settings for it.
- * Also set SUQO_BUYER_EMAIL and/or SUQO_BUYER_SMS to `on` or `off` to change those settings (they
- * govern only your own sales of that business). It also reads your MDR on that business's BYOP
+ * Also set SUQO_BUYER_EMAIL to `on` or `off` to change whether buyers are emailed (it
+ * governs only your own sales of that business). It also reads your MDR on that business's BYOP
  * payments; set SUQO_MDR_TYPE (`percent`/`fixed`) and SUQO_MDR_VALUE to change it, or
  * SUQO_MDR_TYPE=clear to remove it. Your fee invoices are listed last. Registering, consent and KYC
  * resubmission are in register-sub-seller.ts. Your account must be KYC-verified.
@@ -12,7 +12,7 @@
  * Run with a sandbox key — either inline, or via a .env file (see examples/README.md):
  *   SUQO_API_KEY=su_test_key_... npx tsx examples/sub-sellers.ts
  *   SUQO_API_KEY=su_test_key_... SUQO_SUB_SELLER_ID=usr_... npx tsx examples/sub-sellers.ts
- *   SUQO_API_KEY=su_test_key_... SUQO_SUB_SELLER_ID=usr_... SUQO_BUYER_SMS=off npx tsx examples/sub-sellers.ts
+ *   SUQO_API_KEY=su_test_key_... SUQO_SUB_SELLER_ID=usr_... SUQO_BUYER_EMAIL=off npx tsx examples/sub-sellers.ts
  */
 import "dotenv/config";
 import { KycRequiredError, PermissionDeniedError, SuqoClient } from "@suqo/sdk";
@@ -45,22 +45,13 @@ if (subSellerId) {
     console.log(`\n${subSellerId} has ${products.count} active product(s).`);
 
     let settings = await shop.notificationSettings.retrieve();
-    console.log(
-      `Buyer notifications for your sales: email=${settings.buyerEmailNotificationsEnabled} ` +
-        `sms=${settings.buyerSmsNotificationsEnabled}`,
-    );
+    console.log(`Buyer emails for your sales: ${settings.buyerEmailNotificationsEnabled}`);
 
-    // Opt-in write: send only the switch(es) you set.
+    // Opt-in write.
     const email = onOff("SUQO_BUYER_EMAIL");
-    const sms = onOff("SUQO_BUYER_SMS");
-    if (email !== undefined || sms !== undefined) {
-      settings = await shop.notificationSettings.update({
-        ...(email !== undefined ? { buyerEmailNotificationsEnabled: email } : {}),
-        ...(sms !== undefined ? { buyerSmsNotificationsEnabled: sms } : {}),
-      });
-      console.log(
-        `Updated: email=${settings.buyerEmailNotificationsEnabled} sms=${settings.buyerSmsNotificationsEnabled}`,
-      );
+    if (email !== undefined) {
+      settings = await shop.notificationSettings.update({ buyerEmailNotificationsEnabled: email });
+      console.log(`Updated: ${settings.buyerEmailNotificationsEnabled}`);
     }
   } catch (err) {
     if (err instanceof PermissionDeniedError)
