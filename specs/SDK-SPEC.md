@@ -222,7 +222,7 @@ client.subSellers.updateMdr(subSellerId, { mdrType?, mdrValue? })
                  -> SubSellerMdr   (PATCH /sub-sellers/{subSellerId}/mdr/, partial; at least one
                     field; both null clears; type must match SUQO's fee type)
 client.feeInvoices.list({ page?, pageSize? }) / .autoPaging()
-                 -> paginated FeeInvoice list (yours and SUQO's on your sub-seller links;
+                 -> paginated FeeInvoice list (GET /fees/invoices/; yours and SUQO's on your sub-seller links;
                     refused with Suqo-Account)
 client.feeInvoices.createCheckoutSession(number, { returnUrl })
                  -> FeeInvoiceCheckoutSession { publicId, expiresAt, checkoutUrl }

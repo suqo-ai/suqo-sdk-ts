@@ -416,7 +416,7 @@ export const handlers: HttpHandler[] = [
   }),
 
   // ExternalFeeInvoiceSerializer, paginated by BasePagination.
-  http.get(`${SANDBOX_BASE_URL}/api/v1/fee-invoices/`, async ({ request }) => {
+  http.get(`${SANDBOX_BASE_URL}/api/v1/fees/invoices/`, async ({ request }) => {
     await capture(request);
     return HttpResponse.json({
       count: 1,

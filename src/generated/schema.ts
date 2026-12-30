@@ -731,7 +731,7 @@ export interface paths {
         patch: operations["updateSubSellerMdr"];
         trace?: never;
     };
-    "/api/v1/fee-invoices/": {
+    "/api/v1/fees/invoices/": {
         parameters: {
             query?: never;
             header?: never;
@@ -741,7 +741,7 @@ export interface paths {
         /**
          * List fee invoices
          * @description Fee invoices you issued (SUQO's platform fee plus your MDR), plus SUQO's on your sub-seller links, newest period first. Paginated. Refused with the `Suqo-Account` header; needs your own KYC verified. be-suqo ExternalFeeInvoiceListView (#1725), no Swagger docs of its own.
-         *     NOTE: be-suqo #1761 moved this route to `/api/v1/fees/invoices/`, same contract, and removed this path (404). The SDK still calls this one, pending a human decision (breaking change, specs/versioning.md).
+         *     NOTE: `/api/v1/fee-invoices/` until be-suqo #1761 moved it, same contract. SDK 2.5.0 calls the old path, which now answers 404.
          */
         get: operations["listFeeInvoices"];
         put?: never;

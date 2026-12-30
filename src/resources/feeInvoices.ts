@@ -9,10 +9,7 @@ import type {
 import { assertPathId } from "../utils/index.js";
 
 /** No trailing slash here; `HttpClient`/`buildUrl` guarantees it. */
-const FEE_INVOICES_PATH = "/api/v1/fee-invoices";
-
-/** Where be-suqo #1761 moved the invoices; the list above still waits on a decision (openapi.yaml `listFeeInvoices`). */
-const FEE_INVOICE_CHECKOUT_BASE_PATH = "/api/v1/fees/invoices";
+const FEE_INVOICES_PATH = "/api/v1/fees/invoices";
 
 interface WireFeeInvoice {
   number: string;
@@ -113,7 +110,7 @@ export class FeeInvoicesResource {
     assertPathId(number, "feeInvoices.createCheckoutSession");
     const wire = await this.#http.request<WireFeeInvoiceCheckoutSession, unknown>({
       method: "POST",
-      path: `${FEE_INVOICE_CHECKOUT_BASE_PATH}/${encodeURIComponent(number)}/checkout-session`,
+      path: `${FEE_INVOICES_PATH}/${encodeURIComponent(number)}/checkout-session`,
       body: { return_url: params.returnUrl },
     });
     return { publicId: wire.public_id, expiresAt: wire.expires_at, checkoutUrl: wire.checkout_url };
