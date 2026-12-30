@@ -174,24 +174,7 @@ describe("contract: response decoding", () => {
       paidAmount: "0.000",
       paidAt: null,
       status: "open",
-      payUrl: null,
     });
-  });
-
-  it("feeInvoices.createCheckoutSession() decodes the session in camelCase", async () => {
-    await expect(
-      client().feeInvoices.createCheckoutSession("SQ-FI-000123", { returnUrl: "https://erp.example.com/done" }),
-    ).resolves.toEqual({
-      publicId: "cks_contract01",
-      expiresAt: "2026-12-23T17:41:00+05:45",
-      checkoutUrl: "https://sandbox.suqo.ai/checkout/cks_contract01",
-    });
-  });
-
-  it("feeDues.list() decodes the page and its totals in camelCase", async () => {
-    const page = await client().feeDues.list();
-    expect(page.totals.platform).toEqual({ dueNow: "0.000", invoiced: "0.000", accruing: "15.000", total: "15.000" });
-    expect(page.results[0]).toMatchObject({ totalFee: "15.000", netAmount: "965.000", status: "accruing", parent: null });
   });
 
   it("customers.list() decodes into camelCase Customer objects, id kept as a string (bug #42)", async () => {

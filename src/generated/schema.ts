@@ -752,47 +752,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/fees/invoices/{number}/checkout-session/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Open a checkout session for a fee invoice
-         * @description Opens the checkout session in which a sub-seller pays one of the invoices you issued, in full, on your own payment accounts. The sub-seller is already set as the customer. Redirect it to `checkout_url` right away: the session lasts 10 minutes. To send a link instead, use the invoice's `pay_url`, which works until the invoice is paid. Calling again returns the same session while it is open and unpaid. `return_url` is where the sub-seller lands after paying, unless it opens the same session itself from the email or its dashboard before paying: the last one to open it decides. The `invoice.paid` webhook says when the invoice is paid. Shares the checkout session rate limit. Refused with `Suqo-Account`; needs your own KYC verified. be-suqo ExternalFeeInvoiceCheckoutView (#1778).
-         *     NOTE (write op): not auto-retryable until idempotency ships.
-         */
-        post: operations["createFeeInvoiceCheckoutSession"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/fees/dues/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List fee dues
-         * @description Your live BYOP payment fees, newest first, with what you owe and to whom. No parent on the payment: `total_fee` is the platform fee, paid to SUQO, and `parent` is null. Through a parent: `total_fee` is the platform fee plus the parent's fee, paid to the parent, and `parent` shows the split. `totals` cover all your fees, not the page or the filters. Paginated. With `Suqo-Account`, only that sub-seller's payments made through your link. Needs KYC verified. be-suqo ExternalFeeDuesView (#1752).
-         */
-        get: operations["listFeeDues"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/configurations/notifications/": {
         parameters: {
             query?: never;
@@ -1552,7 +1511,7 @@ export interface components {
             /** Format: decimal */
             mdr_value?: string | null;
         };
-        /** @description be-suqo ExternalFeeInvoiceSerializer (company.FeeInvoice). */
+        /** @description be-suqo ExternalFeeInvoiceSerializer (company.FeeInvoice). It also returns `pay_url`, not exposed by the SDK yet. */
         FeeInvoice: {
             /** @example SQ-FI-000123 */
             number?: string;
@@ -1581,100 +1540,12 @@ export interface components {
             paid_at?: string | null;
             /** @enum {string} */
             status?: "open" | "paid";
-            /** @description A link the sub-seller pays the invoice with, without logging in (be-suqo #1778). It works until the invoice is paid. Null when it wouldn't work: SUQO's own invoice, paid, test-mode, under the NPR 50 gateway minimum, a deactivated sub-seller, or a parent with no verified BYOP payment method. */
-            pay_url?: string | null;
-        };
-        CreateFeeInvoiceCheckoutSessionRequest: {
-            /** @description Where the sub-seller lands after paying. An http(s) URL or an app deep link. */
-            return_url: string;
-        };
-        /** @description be-suqo ExternalFeeInvoiceCheckoutSerializer. Unlike CheckoutSessionResponse, it has no `reason`, `proration` or `plan_switch`. */
-        FeeInvoiceCheckoutSession: {
-            /** @description `cks_…` */
-            public_id: string;
-            /**
-             * Format: date-time
-             * @description 10 minutes after the session was opened.
-             */
-            expires_at: string;
-            /** Format: uri */
-            checkout_url: string;
         };
         FeeInvoiceListEnvelope: {
             count?: number;
             next?: string | null;
             previous?: string | null;
             results?: components["schemas"]["FeeInvoice"][];
-        };
-        /** @description be-suqo ExternalFeeDueSerializer. Amounts have 3 places. */
-        FeeDue: {
-            transaction_id: string;
-            /**
-             * Format: date-time
-             * @description When the payment was made.
-             */
-            date: string;
-            /** Format: decimal */
-            amount: string;
-            /** Format: decimal */
-            gateway_fee: string;
-            /** Format: decimal */
-            net_amount: string;
-            /**
-             * Format: decimal
-             * @description The platform fee, plus the parent's fee when `parent` is set.
-             */
-            total_fee: string;
-            /**
-             * @description `accruing` waits for the monthly invoice. Follows the parent's invoice when `parent` is set. Untyped in Swagger (SerializerMethodField); values from be-suqo FeeStatus.
-             * @enum {string}
-             */
-            status: "due" | "accruing" | "invoiced" | "paid";
-            parent: components["schemas"]["FeeDueParent"] | null;
-        };
-        FeeDueParent: {
-            /** @description The parent's `usr_…`. */
-            id: string;
-            /** Format: decimal */
-            platform_fee: string;
-            /** Format: decimal */
-            parent_fee: string;
-        };
-        /** @description Unpaid fees owed to SUQO. */
-        FeeDuesPlatformTotals: {
-            /** Format: decimal */
-            due_now: string;
-            /** Format: decimal */
-            invoiced: string;
-            /** Format: decimal */
-            accruing: string;
-            /** Format: decimal */
-            total: string;
-        };
-        /** @description Unpaid fees owed to a parent, platform fee included. */
-        FeeDuesParentTotals: {
-            /** Format: decimal */
-            invoiced: string;
-            /** Format: decimal */
-            accruing: string;
-            /** Format: decimal */
-            total: string;
-        };
-        FeeDuesTotals: {
-            platform: components["schemas"]["FeeDuesPlatformTotals"];
-            parent: components["schemas"]["FeeDuesParentTotals"];
-            /**
-             * Format: decimal
-             * @description On every payment, paid ones included.
-             */
-            gateway_fees: string;
-        };
-        FeeDueListEnvelope: {
-            totals: components["schemas"]["FeeDuesTotals"];
-            count: number;
-            next: string | null;
-            previous: string | null;
-            results: components["schemas"]["FeeDue"][];
         };
         /** @description General errors (auth, not-found). */
         DetailError: {
@@ -3586,107 +3457,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["SubSellerForbidden"];
-        };
-    };
-    createFeeInvoiceCheckoutSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The invoice's `number`. */
-                number: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateFeeInvoiceCheckoutSessionRequest"];
-            };
-        };
-        responses: {
-            /** @description Checkout session opened, or the open unpaid one returned. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FeeInvoiceCheckoutSession"];
-                };
-            };
-            /** @description `return_url` holds a list of messages when it was rejected. Otherwise `detail` is one message: the invoice can't be paid online (you have no verified payment method of your own, or it is under the gateway minimum), its payment is being recorded, or a payment is in progress. `retry_at` comes with the last one only. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "detail": "A payment is already in progress. Please try again once it completes.",
-                     *       "retry_at": "2026-10-15T11:42:00+05:45"
-                     *     }
-                     */
-                    "application/json": {
-                        return_url?: string[];
-                        detail?: string;
-                        /** Format: date-time */
-                        retry_at?: string;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["SubSellerForbidden"];
-            /** @description No open live-mode invoice with this number that you issued: unknown, paid, test-mode, SUQO's own, another parent's, or the sub-seller is deactivated. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetailError"];
-                };
-            };
-            429: components["responses"]["RateLimited"];
-        };
-    };
-    listFeeDues: {
-        parameters: {
-            query?: {
-                /** @description Page number (1-indexed). */
-                page?: components["parameters"]["Page"];
-                /** @description Results per page (max 100). */
-                page_size?: components["parameters"]["PageSize"];
-                /** @description Matches the status of SUQO's own fee (be-suqo SellerFeeFilter). For a payment made through a parent this can differ from the row's `status`, which follows the parent's invoice. */
-                status?: "due" | "accruing" | "invoiced" | "paid";
-                /** @description Payments made on or after this day (Asia/Kathmandu). */
-                date_from?: string;
-                /** @description Payments made on or before this day (Asia/Kathmandu). */
-                date_to?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A page of fees, with totals. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FeeDueListEnvelope"];
-                };
-            };
-            /** @description A refused filter value, keyed on the filter. Not in Swagger. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FieldError"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     retrieveNotificationSettings: {
