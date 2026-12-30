@@ -293,18 +293,19 @@ describe("CheckoutSessionsResource", () => {
     expect(session.lineItems).toHaveLength(2);
   });
 
-  it("retrieve() of a paid or expired session throws NotFoundError, with return_url left in rawBody", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(
-      jsonResponse({ detail: "This checkout link is no longer valid.", return_url: "https://partner.example.com/r" }, 404),
-    );
+  it.each([
+    { code: "already_paid", completed_at: "2026-12-29T10:32:00+05:45", return_url: "https://partner.example.com/r" },
+    { code: "expired", completed_at: null, return_url: "https://partner.example.com/r" },
+    { code: "not_found", completed_at: null, return_url: "" },
+  ])("retrieve() of a session that isn't open throws NotFoundError, with the 404 body in rawBody ($code)", async (rest) => {
+    const body = { detail: "This checkout link is no longer valid.", ...rest };
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(body, 404));
 
     const err = await checkoutSessions().retrieve("cks_test0001").catch((e: unknown) => e);
 
     expect(err).toBeInstanceOf(NotFoundError);
-    expect((err as NotFoundError).rawBody).toEqual({
-      detail: "This checkout link is no longer valid.",
-      return_url: "https://partner.example.com/r",
-    });
+    expect((err as NotFoundError).message).toBe("This checkout link is no longer valid.");
+    expect((err as NotFoundError).rawBody).toEqual(body);
   });
 
   it.each(["", ".", ".."])("retrieve(%j) throws SuqoConfigError before any request", async (id) => {

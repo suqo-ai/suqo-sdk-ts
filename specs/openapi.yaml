@@ -578,7 +578,8 @@ paths:
       summary: Retrieve a checkout session
       description: >
         Reads one of your own OPEN sessions. Once paid or past `expires_at` it
-        answers 404, as does an unknown id or another account's. Starting a
+        answers 404, as does an unknown id or another account's; the 404's
+        `code` says which. Starting a
         payment doesn't close it (be-suqo #1787). Shape confirmed
         against a captured response (2026-10-05): `line_items` is an array and
         `is_expired` a boolean (Swagger says object and string).
@@ -599,13 +600,27 @@ paths:
         '404':
           description: >
             No open session with this id. `return_url` is the session's own when
-            it exists but is paid or expired, blank otherwise.
+            it exists but is paid or expired, blank otherwise. The SDK throws
+            `NotFoundError` and leaves this body, wire names included, in
+            `rawBody`.
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   detail: { type: string }
+                  code:
+                    type: string
+                    enum: [already_paid, expired, not_found]
+                    description: >
+                      `already_paid`: the session was paid. `expired`: past
+                      `expires_at` with no payment recorded yet; becomes
+                      `already_paid` if one is confirmed late. `not_found`:
+                      unknown, or not a session of yours.
+                  completed_at:
+                    type: [string, 'null']
+                    format: date-time
+                    description: When the session was paid; null for the other codes.
                   return_url: { type: string }
 
   /api/v1/webhooks/:

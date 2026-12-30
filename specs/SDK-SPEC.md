@@ -115,7 +115,7 @@ client.checkoutSessions.create({ items, returnUrl, customerId? })
                                               reason, proration, planSwitch }
                     (recommended way to collect payment; 1-10 items; rate-limited, §10)
 client.checkoutSessions.retrieve(id)
-                 -> CheckoutSession   (open sessions only; 404 once paid/expired)
+                 -> CheckoutSession   (open sessions only; 404 once paid/expired, rawBody.code says which)
 
 client.subscriptions.list({ page?, pageSize? })
                  -> paginated Subscription list + status counts

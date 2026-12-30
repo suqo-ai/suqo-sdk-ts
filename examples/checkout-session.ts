@@ -39,7 +39,8 @@ try {
   console.log(`Opened ${session.publicId} — send the buyer to ${session.checkoutUrl}`);
   console.log(`It stops working at ${session.expiresAt}.`);
 
-  // 3. Read it back while it's open. Once paid or expired this throws NotFoundError.
+  // 3. Read it back while it's open. Once paid or expired this throws NotFoundError
+  //    (its rawBody.code is "already_paid" or "expired").
   const open = await suqo.checkoutSessions.retrieve(session.publicId);
   for (const item of open.lineItems) {
     // amount stays a string end to end — never coerced to a number (SDK-SPEC.md §5).

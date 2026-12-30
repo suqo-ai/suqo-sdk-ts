@@ -247,7 +247,7 @@ export interface paths {
         };
         /**
          * Retrieve a checkout session
-         * @description Reads one of your own OPEN sessions. Once paid or past `expires_at` it answers 404, as does an unknown id or another account's. Starting a payment doesn't close it (be-suqo #1787). Shape confirmed against a captured response (2026-10-05): `line_items` is an array and `is_expired` a boolean (Swagger says object and string).
+         * @description Reads one of your own OPEN sessions. Once paid or past `expires_at` it answers 404, as does an unknown id or another account's; the 404's `code` says which. Starting a payment doesn't close it (be-suqo #1787). Shape confirmed against a captured response (2026-10-05): `line_items` is an array and `is_expired` a boolean (Swagger says object and string).
          */
         get: operations["retrieveCheckoutSession"];
         put?: never;
@@ -2414,7 +2414,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description No open session with this id. `return_url` is the session's own when it exists but is paid or expired, blank otherwise. */
+            /** @description No open session with this id. `return_url` is the session's own when it exists but is paid or expired, blank otherwise. The SDK throws `NotFoundError` and leaves this body, wire names included, in `rawBody`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2422,6 +2422,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         detail?: string;
+                        /**
+                         * @description `already_paid`: the session was paid. `expired`: past `expires_at` with no payment recorded yet; becomes `already_paid` if one is confirmed late. `not_found`: unknown, or not a session of yours.
+                         * @enum {string}
+                         */
+                        code?: "already_paid" | "expired" | "not_found";
+                        /**
+                         * Format: date-time
+                         * @description When the session was paid; null for the other codes.
+                         */
+                        completed_at?: string | null;
                         return_url?: string;
                     };
                 };

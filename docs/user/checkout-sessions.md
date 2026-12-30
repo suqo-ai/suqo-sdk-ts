@@ -58,7 +58,29 @@ const open = await suqo.checkoutSessions.retrieve('cks_3n9k2xQ7m');
 open.lineItems; // CheckoutLineItem[]
 ```
 
-Only an **open** session can be read, including while the buyer is paying or after a failed attempt. Once it's paid or past `expiresAt` — or the id is unknown or another account's — `retrieve()` throws `NotFoundError`. The error's `rawBody` carries the session's `return_url` when it existed.
+Only an **open** session can be read, including while the buyer is paying or after a failed attempt. Once it's paid or past `expiresAt` — or the id is unknown or another account's — `retrieve()` throws `NotFoundError`. The error's `rawBody` is the API's response, with its wire names, and `code` says why:
+
+| `code` | Meaning | `completed_at` | `return_url` |
+|---|---|---|---|
+| `already_paid` | The session was paid | When it was paid | The session's own |
+| `expired` | Past `expiresAt` with no payment recorded yet | `null` | The session's own |
+| `not_found` | Unknown id, or not a session of yours | `null` | `""` |
+
+```ts
+import { NotFoundError } from '@suqo/sdk';
+
+try {
+  await suqo.checkoutSessions.retrieve(publicId);
+} catch (err) {
+  if (!(err instanceof NotFoundError)) throw err;
+  const { code } = err.rawBody as { code?: string };
+  if (code === 'already_paid') {
+    // Paid: don't open another session for this order.
+  }
+}
+```
+
+**`expired` doesn't prove nobody paid.** A payment confirmed late turns it into `already_paid`, so keep relying on the `checkout.succeeded` [webhook](webhooks.md) for the outcome.
 
 ## Shape
 

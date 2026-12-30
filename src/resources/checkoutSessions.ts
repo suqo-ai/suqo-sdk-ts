@@ -166,7 +166,9 @@ export class CheckoutSessionsResource {
 
   /**
    * Reads one of your own open sessions: its line items, customer, seller and expiry. Once paid,
-   * expired, unknown or someone else's, it throws `NotFoundError`.
+   * expired, unknown or someone else's, it throws `NotFoundError`, whose `rawBody.code` says which:
+   * `already_paid` (with `completed_at`), `expired` or `not_found`. `expired` can still become
+   * `already_paid` if a payment is confirmed late.
    */
   async retrieve(id: string): Promise<CheckoutSession> {
     assertPathId(id, "checkoutSessions.retrieve");
