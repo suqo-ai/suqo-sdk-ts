@@ -24,8 +24,6 @@ interface SubscriptionPage<T> extends Page<T> {
 }
 ```
 
-`feeDues.list()` returns `FeeDuePage`: the same envelope plus `totals`, what you owe across every fee rather than this page. See [fee-dues.md](fee-dues.md).
-
 ## Manual paging
 
 Pass `page`/`pageSize` yourself:
