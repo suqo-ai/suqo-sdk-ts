@@ -84,7 +84,7 @@ tags:
       The fee on each of your live BYOP payments, what you owe, and whether you pay SUQO or a parent.
   - name: NotificationSettings
     description: >
-      Your buyer email/SMS override for the sub-seller selected by `Suqo-Account`.
+      Your buyer email override for the sub-seller selected by `Suqo-Account`.
 
 paths:
   /api/v1/products/:
@@ -1727,15 +1727,15 @@ paths:
       tags: [NotificationSettings]
       summary: Retrieve notification settings
       description: >
-        Your buyer email/SMS override for the sub-seller selected by
-        `Suqo-Account`; both on until turned off. Governs only your own sales
+        Your buyer email override for the sub-seller selected by
+        `Suqo-Account`; on until turned off. Governs only your own sales
         of that business. Without the header: 400. Swagger operationId
         `configurations_notifications_read`.
 
         NOTE: be-suqo #1761 removed `buyer_sms_notifications_enabled` from this
         route: GET and PATCH no longer return it, and a PATCH that sends it is
-        accepted but changes nothing. The schemas keep it pending a human
-        decision (breaking change, specs/versioning.md).
+        accepted but changes nothing. The SDK deprecates the field and removes
+        it at the next major (specs/versioning.md).
       responses:
         '200':
           description: The current switches.
@@ -1755,7 +1755,7 @@ paths:
       tags: [NotificationSettings]
       summary: Update notification settings
       description: >
-        Changes either switch, or both, for the sub-seller selected by
+        Changes the buyer email switch for the sub-seller selected by
         `Suqo-Account`. Without the header: 400. Swagger operationId
         `configurations_notifications_partial_update`.
 
@@ -3139,14 +3139,19 @@ components:
 
     NotificationSettings:
       type: object
-      required: [buyer_email_notifications_enabled, buyer_sms_notifications_enabled]
+      required: [buyer_email_notifications_enabled]
       properties:
         buyer_email_notifications_enabled: { type: boolean }
-        buyer_sms_notifications_enabled: { type: boolean }
+        buyer_sms_notifications_enabled:
+          type: boolean
+          deprecated: true
+          description: No longer returned (be-suqo #1761).
 
     UpdateNotificationSettingsRequest:
       type: object
-      description: Either switch, or both.
       properties:
         buyer_email_notifications_enabled: { type: boolean }
-        buyer_sms_notifications_enabled: { type: boolean }
+        buyer_sms_notifications_enabled:
+          type: boolean
+          deprecated: true
+          description: Ignored by the API (be-suqo #1761).

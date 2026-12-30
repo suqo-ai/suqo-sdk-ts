@@ -374,9 +374,9 @@ describe("contract: response decoding", () => {
     });
   });
 
-  it("notificationSettings.update() decodes camelCase switches", async () => {
+  it("notificationSettings.update() decodes the camelCase switch", async () => {
     await expect(
-      client().withAccount("usr_Contract01AbCdEf").notificationSettings.update({ buyerSmsNotificationsEnabled: false }),
-    ).resolves.toEqual({ buyerEmailNotificationsEnabled: true, buyerSmsNotificationsEnabled: false });
+      client().withAccount("usr_Contract01AbCdEf").notificationSettings.update({ buyerEmailNotificationsEnabled: false }),
+    ).resolves.toEqual({ buyerEmailNotificationsEnabled: false });
   });
 });

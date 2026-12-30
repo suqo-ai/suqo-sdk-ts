@@ -805,8 +805,8 @@ export interface paths {
         };
         /**
          * Retrieve notification settings
-         * @description Your buyer email/SMS override for the sub-seller selected by `Suqo-Account`; both on until turned off. Governs only your own sales of that business. Without the header: 400. Swagger operationId `configurations_notifications_read`.
-         *     NOTE: be-suqo #1761 removed `buyer_sms_notifications_enabled` from this route: GET and PATCH no longer return it, and a PATCH that sends it is accepted but changes nothing. The schemas keep it pending a human decision (breaking change, specs/versioning.md).
+         * @description Your buyer email override for the sub-seller selected by `Suqo-Account`; on until turned off. Governs only your own sales of that business. Without the header: 400. Swagger operationId `configurations_notifications_read`.
+         *     NOTE: be-suqo #1761 removed `buyer_sms_notifications_enabled` from this route: GET and PATCH no longer return it, and a PATCH that sends it is accepted but changes nothing. The SDK deprecates the field and removes it at the next major (specs/versioning.md).
          */
         get: operations["retrieveNotificationSettings"];
         put?: never;
@@ -816,7 +816,7 @@ export interface paths {
         head?: never;
         /**
          * Update notification settings
-         * @description Changes either switch, or both, for the sub-seller selected by `Suqo-Account`. Without the header: 400. Swagger operationId `configurations_notifications_partial_update`.
+         * @description Changes the buyer email switch for the sub-seller selected by `Suqo-Account`. Without the header: 400. Swagger operationId `configurations_notifications_partial_update`.
          *     NOTE (write op): not auto-retried by the SDK.
          */
         patch: operations["updateNotificationSettings"];
@@ -1774,11 +1774,18 @@ export interface components {
         };
         NotificationSettings: {
             buyer_email_notifications_enabled: boolean;
-            buyer_sms_notifications_enabled: boolean;
+            /**
+             * @deprecated
+             * @description No longer returned (be-suqo
+             */
+            buyer_sms_notifications_enabled?: boolean;
         };
-        /** @description Either switch, or both. */
         UpdateNotificationSettingsRequest: {
             buyer_email_notifications_enabled?: boolean;
+            /**
+             * @deprecated
+             * @description Ignored by the API (be-suqo
+             */
             buyer_sms_notifications_enabled?: boolean;
         };
     };

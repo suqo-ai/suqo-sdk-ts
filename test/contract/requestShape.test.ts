@@ -218,7 +218,7 @@ describe("contract: outgoing request shape", () => {
       ["feeDues.list(filters)", (c: SuqoClient) => c.feeDues.list({ status: "invoiced", dateFrom: "2026-12-01" }), "GET", "/api/v1/fees/dues/?status=invoiced&date_from=2026-12-01"],
       ["withAccount().feeDues.list()", (c: SuqoClient) => c.withAccount("usr_Contract01AbCdEf").feeDues.list(), "GET", "/api/v1/fees/dues/"],
       ["withAccount().notificationSettings.retrieve()", (c: SuqoClient) => c.withAccount("usr_Contract01AbCdEf").notificationSettings.retrieve(), "GET", "/api/v1/configurations/notifications/"],
-      ["withAccount().notificationSettings.update()", (c: SuqoClient) => c.withAccount("usr_Contract01AbCdEf").notificationSettings.update({ buyerSmsNotificationsEnabled: false }), "PATCH", "/api/v1/configurations/notifications/"],
+      ["withAccount().notificationSettings.update()", (c: SuqoClient) => c.withAccount("usr_Contract01AbCdEf").notificationSettings.update({ buyerEmailNotificationsEnabled: false }), "PATCH", "/api/v1/configurations/notifications/"],
     ] as const)("%s", async (_name, call, method, path) => {
       await call(client());
       expect(getLastRequest()?.method).toBe(method);

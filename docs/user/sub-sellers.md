@@ -121,17 +121,18 @@ await suqo.subSellers.resubmitKyc(subSeller.id, {
 
 ## Buyer notifications for a sub-seller
 
-By default SUQO emails and texts buyers about the sales you make for a sub-seller. You can turn either channel off, per sub-seller, through a `withAccount()` client:
+By default SUQO emails buyers about the sales you make for a sub-seller. You can turn those emails off, per sub-seller, through a `withAccount()` client:
 
 ```ts
 const shop = suqo.withAccount(subSeller.id);
 await shop.notificationSettings.retrieve();
-// { buyerEmailNotificationsEnabled: true, buyerSmsNotificationsEnabled: true }
-await shop.notificationSettings.update({ buyerSmsNotificationsEnabled: false });
+// { buyerEmailNotificationsEnabled: true }
+await shop.notificationSettings.update({ buyerEmailNotificationsEnabled: false });
 ```
 
 - **Only your own sales.** The setting covers only the sales you make for that business. The business's own dashboard switches still cover its direct sales.
-- **Both channels start on.** They stay on until you turn one off.
+- **On by default.** Buyer emails stay on until you turn them off.
+- **The SMS switch is deprecated.** The API no longer has it, so `buyerSmsNotificationsEnabled` reads `undefined`, and sending it to `update()` changes nothing and logs a warning once. It will be removed in the next major version.
 - **Needs an account.** On a client without one, both methods throw `SuqoConfigError`.
 - **Needs the sub-seller's KYC.** If the sub-seller isn't KYC-verified, both methods throw `KycRequiredError`.
 

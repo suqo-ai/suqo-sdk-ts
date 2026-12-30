@@ -664,12 +664,12 @@ export const handlers: HttpHandler[] = [
 
   http.get(`${SANDBOX_BASE_URL}/api/v1/configurations/notifications/`, async ({ request }) => {
     await capture(request);
-    return HttpResponse.json({ buyer_email_notifications_enabled: true, buyer_sms_notifications_enabled: true });
+    return HttpResponse.json({ buyer_email_notifications_enabled: true });
   }),
 
   http.patch(`${SANDBOX_BASE_URL}/api/v1/configurations/notifications/`, async ({ request }) => {
     await capture(request);
-    return HttpResponse.json({ buyer_email_notifications_enabled: true, buyer_sms_notifications_enabled: false });
+    return HttpResponse.json({ buyer_email_notifications_enabled: false });
   }),
 ];
 

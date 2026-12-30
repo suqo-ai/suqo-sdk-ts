@@ -114,7 +114,7 @@ describe("public export surface", () => {
 
   it("exports every sub-seller and notification-settings model type from the package root", () => {
     const file: UploadFile = { filename: "pan.pdf", content: new Uint8Array() };
-    const update: UpdateNotificationSettingsParams = { buyerSmsNotificationsEnabled: false };
+    const update: UpdateNotificationSettingsParams = { buyerEmailNotificationsEnabled: false };
     const shapes: [
       SubSeller?,
       SubSellerKyc?,
@@ -126,7 +126,7 @@ describe("public export surface", () => {
       VerifySubSellerConsentParams?,
       NotificationSettings?,
     ] = [];
-    expect([typeof file, update.buyerSmsNotificationsEnabled, shapes]).toEqual(["object", false, []]);
+    expect([typeof file, update.buyerEmailNotificationsEnabled, shapes]).toEqual(["object", false, []]);
   });
 
   it("exports the renewal-reminder and plan-change types from the package root", () => {

@@ -220,7 +220,7 @@ client.subSellers.retrieveMdr(subSellerId)
                  -> SubSellerMdr { mdrType, mdrValue }   (GET /sub-sellers/{subSellerId}/mdr/)
 client.subSellers.updateMdr(subSellerId, { mdrType?, mdrValue? })
                  -> SubSellerMdr   (PATCH /sub-sellers/{subSellerId}/mdr/, partial; at least one
-                    field; both null clears; type must match SUQO's fee type)
+                    field; both null clears)
 client.feeInvoices.list({ page?, pageSize? }) / .autoPaging()
                  -> paginated FeeInvoice list (GET /fees/invoices/; yours and SUQO's on your sub-seller links;
                     refused with Suqo-Account)
@@ -232,9 +232,10 @@ client.feeDues.list({ page?, pageSize?, status?, dateFrom?, dateTo? }) / .autoPa
                  -> paginated FeeDue list (your live BYOP payments' fees) + totals { platform, parent,
                     gatewayFees }; with withAccount(), only that sub-seller's payments through you
 client.withAccount(id).notificationSettings.retrieve()
-                 -> NotificationSettings { buyerEmailNotificationsEnabled, buyerSmsNotificationsEnabled }
+                 -> NotificationSettings { buyerEmailNotificationsEnabled } (buyerSmsNotificationsEnabled is
+                    deprecated: the API dropped it, so it reads undefined)
 client.withAccount(id).notificationSettings.update(params)
-                 -> NotificationSettings   (PATCH; either switch, or both)
+                 -> NotificationSettings   (PATCH; sending the SMS switch does nothing and warns once)
 ```
 
 - **Acting as a sub-seller.** `Suqo-Account` is sent only from a `withAccount()`

@@ -83,7 +83,7 @@ export class SuqoClient {
   readonly byop: ByopResource;
   /** Register the businesses you act for, ask for consent, and follow or resubmit their KYC. */
   readonly subSellers: SubSellersResource;
-  /** Your buyer email/SMS override for the sub-seller a {@link SuqoClient.withAccount} client acts for. */
+  /** Your buyer email override for the sub-seller a {@link SuqoClient.withAccount} client acts for. */
   readonly notificationSettings: NotificationSettingsResource;
   /** The monthly BYOP fee invoices on your sub-seller links: the ones you issued (platform fee plus your MDR), and SUQO's. Open a checkout for a sub-seller to pay yours (SDK-SPEC.md §5, §6). */
   readonly feeInvoices: FeeInvoicesResource;
