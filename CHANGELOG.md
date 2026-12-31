@@ -9,6 +9,20 @@ From 2.2.2 on, release-please writes each entry from the Conventional Commit mes
 since the last release (`feat:` → Added, `fix:` → Fixed, `feat!:` → a major). Edit the entry in
 the release PR before merging it if it needs more context than the commit titles give.
 
+## [2.6.0](https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.5.0...v2.6.0) (2026-12-30)
+
+
+### Added
+
+* add `byop.updatePaymentMethod()` to turn a BYOP payment method on or off at checkout (be-suqo [#1751](https://github.com/suqo-ai/suqo-sdk-ts/issues/1751)) ([3d09a04](https://github.com/suqo-ai/suqo-sdk-ts/commit/3d09a049be0312963eb08fb62f8346e632c23302))
+* add `type` and `planName` to `PlanSwitchPlan`, and `type`/`plan_name` to the `subscription.plan_changed` plans (be-suqo [#1786](https://github.com/suqo-ai/suqo-sdk-ts/issues/1786)) ([3d09a04](https://github.com/suqo-ai/suqo-sdk-ts/commit/3d09a049be0312963eb08fb62f8346e632c23302))
+* deprecate `buyerSmsNotificationsEnabled` in `notificationSettings`; the API removed the switch, so setting it has no effect (be-suqo [#1761](https://github.com/suqo-ai/suqo-sdk-ts/issues/1761)) ([3d09a04](https://github.com/suqo-ai/suqo-sdk-ts/commit/3d09a049be0312963eb08fb62f8346e632c23302))
+
+
+### Fixed
+
+* list fee invoices from `/fees/invoices/`, where the API moved them; `feeInvoices.list()` and `autoPaging()` get a 404 on 2.5.0 (be-suqo [#1761](https://github.com/suqo-ai/suqo-sdk-ts/issues/1761)) ([3d09a04](https://github.com/suqo-ai/suqo-sdk-ts/commit/3d09a049be0312963eb08fb62f8346e632c23302))
+
 ## [2.5.0](https://github.com/suqo-ai/suqo-sdk-ts/compare/v2.4.0...v2.5.0) (2026-12-21)
 
 
